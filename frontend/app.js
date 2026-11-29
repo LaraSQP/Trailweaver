@@ -6,6 +6,7 @@
 //   tombstone = { t: 'track' | 'area', id, updated }   a deletion waiting to be synced
 // "updated" is a millisecond timestamp bumped on every change; sync uses it for last-write-wins
 // "favUpdated" only marks an unsent favorite change; it never goes to the server
+// This data lives in js/state.js as state.tracks, state.areas, state.settings, state.server and state.tombstones
 
 import { distanceMeters, trackLength } from './js/geo.js';
 import { formatKm, formatClock, formatDuration, trackSeconds } from './js/format.js';
@@ -14,86 +15,18 @@ import { computePaths } from './js/paths.js';
 import { buildGpx } from './js/gpx.js';
 import { download, safeFileName, buildGeoJson, importGpx } from './js/transfer.js';
 import { makeDemoTracks } from './js/demo.js';
+import { $, toast } from './js/ui.js';
+import { state, load, save, updatedOf, PATH_DEFAULTS, CURRENT_KEY, SETTINGS_KEY, AREAS_KEY, TRACKS_KEY, SERVER_KEY, TOMBSTONES_KEY } from './js/state.js';
 
-const $ = ( selector ) => document.querySelector( selector );
-
-const TRACKS_KEY   = 'trailweaver.tracks.v1';
-const CURRENT_KEY  = 'trailweaver.current.v1';
-const SETTINGS_KEY = 'trailweaver.settings.v1';
-const AREAS_KEY    = 'trailweaver.areas.v1';
-const HAS_GEO      = 'geolocation' in navigator;
-
-// localStorage can throw (private mode) or hold bad JSON, so always fall back
-const load = ( key, fallback ) =>
-{
-	try
-	{
-		const raw = localStorage.getItem( key );
-
-		return ( raw !== null ) ? JSON.parse( raw ) : fallback;
-	}
-	catch
-	{
-		return fallback;
-	}
-};
-
-const save = ( key, value ) =>
-{
-	try
-	{
-		localStorage.setItem( key, JSON.stringify( value ) );
-	}
-	catch
-	{
-		toast( 'Storage full – export your data' );
-	}
-};
-
-function toast( message )
-{
-	const box = $( '#toast' );
-
-	box.textContent = message;
-
-	box.classList.add( 'show' );
-	clearTimeout( toast.hideTimer );
-
-	toast.hideTimer = setTimeout( () => box.classList.remove( 'show' ), 2600 );
-}
-
-// Data saved by older versions may lack "updated"; treat that as 0
-const updatedOf = ( item ) => ( ( item.updated === undefined ) ? 0 : item.updated );
+const HAS_GEO = 'geolocation' in navigator;
 
 // A new walk is named after its area; the date is shown on its own line in the list
 const walkName = ( areaId ) =>
 {
-	const owner = areas.find( ( area ) => ( area.id === areaId ) );
+	const owner = state.areas.find( ( area ) => ( area.id === areaId ) );
 
 	return ( owner !== undefined ) ? owner.name : 'Walk';
 };
-
-let tracks = load( TRACKS_KEY, [] );
-let areas  = load( AREAS_KEY, null );
-
-// Defaults for the three path sliders, also used by the "Reset to defaults" button
-// They are practical starting points for walking, not measured values; tune them to your terrain
-// cell (meters): grid size used to decide that two walks went the same way. Phone GPS typically
-//   drifts 3 to 10 m in the open, so 12 m lets repeated walks of one trail share cells, while
-//   trails about 25 m or more apart stay separate. Raise it under tree cover or in canyons
-// minp (walks): distinct walks that must use a link before it counts as a path. One walk is just a
-//   walk, and two can be a coincidence or an out-and-back, so 3 means the route is really reused
-// maxacc (meters): fixes with a reported error above this are dropped while recording. Over 25 m
-//   is usually a coarse network position or a poor sky view that would draw false jumps, while
-//   weaker but usable fixes under foliage are kept
-const PATH_DEFAULTS = { cell: 12, minp: 3, maxacc: 25 };
-
-// Stored settings override the defaults; showRaw and area are not path sliders, so they are not reset
-let settings = Object.assign
-	(
-		{ ...PATH_DEFAULTS, showRaw: true, area: null },
-		load( SETTINGS_KEY, {} )
-	);
 
 let activeWalk = null;
 let geoWatchId = null;
@@ -101,46 +34,8 @@ let wakeLock   = null;
 let statsTimer = null;
 let lastLines  = [];
 
-// Migration for data without areas or timestamps. The fixed 'default' id lets devices share one default area when synced
-if( ( Array.isArray( areas ) === false ) || ( areas.length === 0 ) )
-{
-	areas = [ { id: 'default', name: 'My area', updated: Date.now() } ];
-
-	save( AREAS_KEY, areas );
-}
-
-for( const track of tracks )
-{
-	if( ( track.area === undefined ) || ( track.area === '' ) )
-	{
-		track.area = areas[ 0 ].id;
-	}
-
-	if( ( track.updated === undefined ) || ( track.updated === 0 ) )
-	{
-		track.updated = Date.now();
-	}
-}
-
-for( const area of areas )
-{
-	if( ( area.updated === undefined ) || ( area.updated === 0 ) )
-	{
-		area.updated = Date.now();
-	}
-}
-
-if( areas.some( ( area ) => ( area.id === settings.area ) ) === false )
-{
-	settings.area = areas[ 0 ].id;
-
-	save( SETTINGS_KEY, settings );
-}
-
-save( TRACKS_KEY, tracks );
-
-const currentArea = () => areas.find( ( area ) => ( area.id === settings.area ) );
-const areaTracks  = () => tracks.filter( ( track ) => ( track.area === settings.area ) );
+const currentArea = () => state.areas.find( ( area ) => ( area.id === state.settings.area ) );
+const areaTracks  = () => state.tracks.filter( ( track ) => ( track.area === state.settings.area ) );
 
 const map = L.map( 'map', { zoomControl: false } ).setView( [ 20, 0 ], 2 );
 
@@ -188,7 +83,7 @@ function onPosition( position )
 		return;
 	}
 
-	if( coords.accuracy > settings.maxacc )
+	if( coords.accuracy > state.settings.maxacc )
 	{
 		return;
 	}
@@ -268,7 +163,7 @@ function startRecording()
 		name    : '',
 		start   : Math.round( Date.now() / 1000 ),
 		visible : true,
-		area    : settings.area,
+		area    : state.settings.area,
 		pts     : [],
 	};
 
@@ -312,8 +207,8 @@ function stopRecording()
 		// "checked" is a transient recording flag, not part of the saved track
 		delete activeWalk.checked;
 
-		tracks.push( activeWalk );
-		save( TRACKS_KEY, tracks );
+		state.tracks.push( activeWalk );
+		save( TRACKS_KEY, state.tracks );
 
 		toast( 'Saved ' + formatKm( trackLength( activeWalk.pts ) ) );
 	}
@@ -435,7 +330,7 @@ $( '#blackLayer' ).onclick = () =>
 // Yellow (few passes) to red (many passes)
 const rampColor = ( passes, maxPasses ) =>
 {
-	const ratio = ( maxPasses <= settings.minp ) ? 1 : ( passes - settings.minp ) / ( maxPasses - settings.minp );
+	const ratio = ( maxPasses <= state.settings.minp ) ? 1 : ( passes - state.settings.minp ) / ( maxPasses - state.settings.minp );
 
 	return `hsl(${50 - 50 * ratio},90%,${52 - 8 * ratio}%)`;
 };
@@ -448,7 +343,7 @@ function refresh()
 
 	const visibleTracks = areaTracks().filter( ( track ) => ( track.visible !== false ) );
 
-	if( settings.showRaw === true )
+	if( state.settings.showRaw === true )
 	{
 		visibleTracks.forEach( ( track ) =>
 			L.polyline
@@ -459,7 +354,7 @@ function refresh()
 		);
 	}
 
-	const paths = computePaths( visibleTracks, +settings.cell, +settings.minp );
+	const paths = computePaths( visibleTracks, +state.settings.cell, +state.settings.minp );
 	lastLines   = paths.lines;
 
 	for( const line of paths.lines )
@@ -467,7 +362,7 @@ function refresh()
 		L.polyline( line.points,
 			{
 				color    : rampColor( line.passes, paths.maxPasses ),
-				weight   : 3 + Math.min( 6, line.passes - settings.minp ),
+				weight   : 3 + Math.min( 6, line.passes - state.settings.minp ),
 				opacity  : 0.95,
 				lineCap  : 'round',
 				lineJoin : 'round',
@@ -527,7 +422,7 @@ const moveTrack = ( track, targetArea ) =>
 	track.updated = Date.now();
 
 	autoSync();
-	save( TRACKS_KEY, tracks );
+	save( TRACKS_KEY, state.tracks );
 	refresh();
 
 	toast( 'Moved to ' + targetArea.name );
@@ -579,7 +474,7 @@ const pickArea = ( track, otherAreas ) =>
 		radio.name = 'moveArea';
 
 		const text       = document.createElement( 'span' );
-		text.textContent = area.name + ' (' + tracks.filter( ( other ) => ( other.area === area.id ) ).length + ')';
+		text.textContent = area.name + ' (' + state.tracks.filter( ( other ) => ( other.area === area.id ) ).length + ')';
 
 		radio.onchange = () =>
 		{
@@ -638,9 +533,12 @@ function renderList()
 		const seconds = trackSeconds( track );
 		const parts   = [ shortDate( track ), formatKm( trackLength( track.pts ) ), ( seconds > 0 ) ? formatDuration( seconds ) : '' ];
 
-		const headLine       = document.createElement( 'div' );
-		headLine.className   = 'track-head';
-		headLine.textContent = parts.filter( ( part ) => ( part !== '' ) ).join( ' · ' );
+		const headLine     = document.createElement( 'div' );
+		headLine.className = 'track-head';
+		headLine.textContent = [
+			parts[ 0 ],
+			parts.slice( 1 ).filter( ( part ) => ( part !== '' ) ).join( ' · ' )
+		].filter( ( part ) => ( part !== '' ) ).join( '\n' );
 
 		info.append( headLine );
 
@@ -674,7 +572,7 @@ function renderList()
 		const renameButton   = iconButton( 'edit', 'rename', 'Rename track' );
 		const deleteButton   = iconButton( 'trash', 'delete', 'Delete track' );
 		const favoriteButton = iconButton( 'star-empty', 'fav', 'Favorite' );
-		const toggleButton   = iconButton( 'chevron-down', 'toggle', 'Show details' );
+		const toggleButton   = iconButton( 'fold-down', 'toggle', 'Show details' );
 
 		toggleButton.classList.add( 'track-toggle' );
 		favoriteButton.classList.add( 'track-fav' );
@@ -692,7 +590,7 @@ function renderList()
 
 			row.classList.toggle( 'open', open );
 
-			toggleButton.firstChild.className = 'codicon codicon-' + ( ( open === true ) ? 'chevron-up' : 'chevron-down' ) + ' ico ic-toggle';
+			toggleButton.firstChild.className = 'codicon codicon-fold-' + ( ( open === true ) ? 'up' : 'down' ) + ' ico ic-toggle';
 			toggleButton.title                = label;
 
 			toggleButton.setAttribute( 'aria-label', label );
@@ -719,7 +617,7 @@ function renderList()
 
 		moveButton.onclick = () =>
 		{
-			const otherAreas = areas.filter( ( area ) => ( area.id !== settings.area ) );
+			const otherAreas = state.areas.filter( ( area ) => ( area.id !== state.settings.area ) );
 
 			if( otherAreas.length === 0 )
 			{
@@ -738,7 +636,7 @@ function renderList()
 				track.name    = newName.trim();
 				track.updated = Date.now();
 
-				save( TRACKS_KEY, tracks );
+				save( TRACKS_KEY, state.tracks );
 				refresh();
 				autoSync();
 			}
@@ -748,7 +646,7 @@ function renderList()
 		{
 			track.visible = checkbox.checked;
 
-			save( TRACKS_KEY, tracks );
+			save( TRACKS_KEY, state.tracks );
 			refresh();
 		};
 
@@ -758,7 +656,7 @@ function renderList()
 			track.favUpdated = Date.now();
 
 			setFavoriteIcon( favoriteButton, track.favorite );
-			save( TRACKS_KEY, tracks );
+			save( TRACKS_KEY, state.tracks );
 			autoSync();
 		};
 
@@ -770,9 +668,9 @@ function renderList()
 			{
 				tombstone( 'track', track.id );
 
-				tracks = tracks.filter( ( other ) => ( other !== track ) );
+				state.tracks = state.tracks.filter( ( other ) => ( other !== track ) );
 
-				save( TRACKS_KEY, tracks );
+				save( TRACKS_KEY, state.tracks );
 				refresh();
 				autoSync();
 			}
@@ -790,7 +688,7 @@ const checkTracks = ( rule ) =>
 		track.visible = rule( track );
 	}
 
-	save( TRACKS_KEY, tracks );
+	save( TRACKS_KEY, state.tracks );
 	refresh();
 };
 
@@ -842,17 +740,17 @@ function bindSetting( sliderId, key, labelId, unit )
 	const slider = $( '#' + sliderId );
 	const label  = $( '#' + labelId );
 
-	slider.value      = settings[ key ];
-	label.textContent = settings[ key ] + unit;
+	slider.value      = state.settings[ key ];
+	label.textContent = state.settings[ key ] + unit;
 	slider.oninput    = () =>
 	{
-		settings[ key ]   = +slider.value;
-		label.textContent = slider.value + unit;
+		state.settings[ key ] = +slider.value;
+		label.textContent     = slider.value + unit;
 	};
 
 	slider.onchange = () =>
 	{
-		save( SETTINGS_KEY, settings );
+		save( SETTINGS_KEY, state.settings );
 		refresh();
 	};
 }
@@ -863,22 +761,22 @@ bindSetting( 'maxacc', 'maxacc', 'vAcc', ' m' );
 
 $( '#pathReset' ).onclick = () =>
 {
-	Object.assign( settings, PATH_DEFAULTS );
+	Object.assign( state.settings, PATH_DEFAULTS );
 	bindSetting( 'cell', 'cell', 'vCell', ' m' );
 	bindSetting( 'minp', 'minp', 'vMin', '×' );
 	bindSetting( 'maxacc', 'maxacc', 'vAcc', ' m' );
-	save( SETTINGS_KEY, settings );
+	save( SETTINGS_KEY, state.settings );
 	refresh();
 
 	toast( 'Path settings reset' );
 };
 
-$( '#showRaw' ).checked  = settings.showRaw;
+$( '#showRaw' ).checked  = state.settings.showRaw;
 $( '#showRaw' ).onchange = ( event ) =>
 {
-	settings.showRaw = event.target.checked;
+	state.settings.showRaw = event.target.checked;
 
-	save( SETTINGS_KEY, settings );
+	save( SETTINGS_KEY, state.settings );
 	refresh();
 };
 
@@ -907,7 +805,7 @@ const exportGpx = ( trackList, fileName ) =>
 
 	const areaNameOf = ( areaId ) =>
 	{
-		const owner = areas.find( ( area ) => ( area.id === areaId ) );
+		const owner = state.areas.find( ( area ) => ( area.id === areaId ) );
 
 		return ( owner !== undefined ) ? owner.name : '';
 	};
@@ -918,7 +816,7 @@ const exportGpx = ( trackList, fileName ) =>
 const safeName = () => safeFileName( currentArea().name );
 
 $( '#exGpx' ).onclick = () => exportGpx( areaTracks(), 'trailweaver-' + safeName() + '.gpx' );
-$( '#exAll' ).onclick = () => exportGpx( tracks, 'trailweaver-all-areas.gpx' );
+$( '#exAll' ).onclick = () => exportGpx( state.tracks, 'trailweaver-all-areas.gpx' );
 
 $( '#exGeo' ).onclick = () =>
 {
@@ -943,13 +841,13 @@ $( '#file' ).onchange = async ( event ) =>
 
 	event.target.value = '';
 
-	const result = importGpx( entries, tracks, areas, settings.area );
+	const result = importGpx( entries, state.tracks, state.areas, state.settings.area );
 
-	result.areas.forEach( ( area ) => areas.push( area ) );
-	result.tracks.forEach( ( track ) => tracks.push( track ) );
+	result.areas.forEach( ( area ) => state.areas.push( area ) );
+	result.tracks.forEach( ( track ) => state.tracks.push( track ) );
 
-	save( TRACKS_KEY, tracks );
-	save( AREAS_KEY, areas );
+	save( TRACKS_KEY, state.tracks );
+	save( AREAS_KEY, state.areas );
 	refresh();
 	fitAll();
 	autoSync();
@@ -959,13 +857,13 @@ $( '#file' ).onchange = async ( event ) =>
 
 $( '#wipe' ).onclick = () =>
 {
-	const where = ( server.token !== '' ) ? ', here and on the server' : ' on this device';
+	const where = ( state.server.token !== '' ) ? ', here and on the server' : ' on this device';
 
 	if( confirm( 'Delete ALL tracks in ALL areas' + where + '?' ) === true )
 	{
-		tracks.forEach( ( track ) => tombstone( 'track', track.id ) );
-		tracks = [];
-		save( TRACKS_KEY, tracks );
+		state.tracks.forEach( ( track ) => tombstone( 'track', track.id ) );
+		state.tracks = [];
+		save( TRACKS_KEY, state.tracks );
 		refresh();
 		autoSync();
 	}
@@ -976,12 +874,12 @@ $( '#demo' ).onclick = () =>
 {
 	const center = map.getCenter();
 
-	for( const track of makeDemoTracks( [ center.lat, center.lng ], settings.area, Date.now() ) )
+	for( const track of makeDemoTracks( [ center.lat, center.lng ], state.settings.area, Date.now() ) )
 	{
-		tracks.push( track );
+		state.tracks.push( track );
 	}
 
-	save( TRACKS_KEY, tracks );
+	save( TRACKS_KEY, state.tracks );
 	refresh();
 	fitAll();
 
@@ -993,13 +891,13 @@ function renderAreas()
 	const select     = $( '#area' );
 	select.innerHTML = '';
 
-	for( const area of areas )
+	for( const area of state.areas )
 	{
 		const option       = document.createElement( 'option' );
 		option.value       = area.id;
-		option.textContent = area.name + ' (' + tracks.filter( ( track ) => ( track.area === area.id ) ).length + ')';
+		option.textContent = area.name + ' (' + state.tracks.filter( ( track ) => ( track.area === area.id ) ).length + ')';
 
-		if( area.id === settings.area )
+		if( area.id === state.settings.area )
 		{
 			option.selected = true;
 		}
@@ -1011,8 +909,8 @@ function renderAreas()
 // A recording in progress follows into the new area
 function setArea( areaId )
 {
-	settings.area = areaId;
-	save( SETTINGS_KEY, settings );
+	state.settings.area = areaId;
+	save( SETTINGS_KEY, state.settings );
 
 	if( activeWalk !== null )
 	{
@@ -1027,8 +925,8 @@ function newArea( name )
 {
 	const area = { id: 'a' + Date.now(), name: name.trim(), updated: Date.now() };
 
-	areas.push( area );
-	save( AREAS_KEY, areas );
+	state.areas.push( area );
+	save( AREAS_KEY, state.areas );
 	setArea( area.id );
 	autoSync();
 }
@@ -1065,12 +963,12 @@ function checkArea( latLng )
 		return;
 	}
 
-	const otherAreas = areas.filter( ( area ) => ( area.id !== settings.area ) );
+	const otherAreas = state.areas.filter( ( area ) => ( area.id !== state.settings.area ) );
 	const distances  = otherAreas.map( ( area ) =>
 	( {
 		area: area,
 		meters: nearestMeters(
-			tracks.filter( ( track ) => ( track.area === area.id ) ),
+			state.tracks.filter( ( track ) => ( track.area === area.id ) ),
 			latLng
 		),
 	} ) );
@@ -1127,7 +1025,7 @@ $( '#aRen' ).onclick = () =>
 	{
 		currentArea().name    = newName.trim();
 		currentArea().updated = Date.now();
-		save( AREAS_KEY, areas );
+		save( AREAS_KEY, state.areas );
 		renderAreas();
 		autoSync();
 	}
@@ -1136,7 +1034,7 @@ $( '#aRen' ).onclick = () =>
 // Deleting an area also deletes its tracks; tombstones let other devices do the same
 $( '#aDel' ).onclick = () =>
 {
-	if( areas.length < 2 )
+	if( state.areas.length < 2 )
 	{
 		return toast( 'Keep at least one area' );
 	}
@@ -1145,17 +1043,17 @@ $( '#aDel' ).onclick = () =>
 
 	if( confirm( 'Delete "' + currentArea().name + '" and its ' + trackCount + ' track(s)?' ) === true )
 	{
-		const areaId = settings.area;
+		const areaId = state.settings.area;
 
-		tracks.filter( ( track ) => ( track.area === areaId ) ).forEach( ( track ) => tombstone( 'track', track.id ) );
+		state.tracks.filter( ( track ) => ( track.area === areaId ) ).forEach( ( track ) => tombstone( 'track', track.id ) );
 		tombstone( 'area', areaId );
 
-		tracks = tracks.filter( ( track ) => ( track.area !== areaId ) );
-		areas  = areas.filter( ( area ) => ( area.id !== areaId ) );
+		state.tracks = state.tracks.filter( ( track ) => ( track.area !== areaId ) );
+		state.areas  = state.areas.filter( ( area ) => ( area.id !== areaId ) );
 
-		save( TRACKS_KEY, tracks );
-		save( AREAS_KEY, areas );
-		setArea( areas[ 0 ].id );
+		save( TRACKS_KEY, state.tracks );
+		save( AREAS_KEY, state.areas );
+		setArea( state.areas[ 0 ].id );
 		autoSync();
 	}
 };
@@ -1163,24 +1061,17 @@ $( '#aDel' ).onclick = () =>
 // Optional sync with api.php; it does nothing until a token is entered. Each sync uploads items
 // changed since the last one, then merges what the server changed (newer "updated" wins)
 // Deletions travel as tombstones because a deleted item no longer exists to upload
-const SERVER_KEY     = 'trailweaver.server.v1';
-const TOMBSTONES_KEY = 'trailweaver.tomb.v1';
-
 
 // Upload limits per request. A point is about 34 bytes of JSON, so 40000 points stay under 1.5 MB,
 // which fits hosts with a 2 MB post_max_size
 const MAX_CHUNK_TRACKS = 20;
 const MAX_CHUNK_POINTS = 40000;
 
-// pull: server clock (ms) from the last sync, sent back as "since"
-// push: device clock (ms) when the last sync started; items updated after it are unsent
-let server     = Object.assign( { url: '', token: '', pull: 0, push: 0 }, load( SERVER_KEY, {} ) );
-let tombstones = load( TOMBSTONES_KEY, [] );
-let isSyncing  = false;
+let isSyncing = false;
 
 // Device ids are numbers, server ids are strings
 const sameId    = ( first, second ) => ( String( first ) === String( second ) );
-const serverUrl = () => ( server.url.trim() !== '' ) ? server.url.trim() : new URL( 'api.php', location.href ).href;
+const serverUrl = () => ( state.server.url.trim() !== '' ) ? state.server.url.trim() : new URL( 'api.php', location.href ).href;
 
 const setStatus = ( message ) =>
 {
@@ -1190,13 +1081,13 @@ const setStatus = ( message ) =>
 // The kind is stored under the key "t", which api.php reads
 function tombstone( kind, id )
 {
-	tombstones.push( { t: kind, id: String( id ), updated: Date.now() } );
-	save( TOMBSTONES_KEY, tombstones );
+	state.tombstones.push( { t: kind, id: String( id ), updated: Date.now() } );
+	save( TOMBSTONES_KEY, state.tombstones );
 }
 
 const autoSync = () =>
 {
-	if( server.token !== '' )
+	if( state.server.token !== '' )
 	{
 		syncNow( false );
 	}
@@ -1205,7 +1096,7 @@ const autoSync = () =>
 // "manual" is true when a button started the sync; only then are results shown as toasts
 async function syncNow( manual )
 {
-	if( server.token === '' )
+	if( state.server.token === '' )
 	{
 		if( manual === true )
 		{
@@ -1240,10 +1131,10 @@ async function syncNow( manual )
 
 	try
 	{
-		const changedAreas     = areas.filter( ( area ) => updatedOf( area ) > server.push );
-		const changedTracks    = tracks.filter( ( track ) => updatedOf( track ) > server.push );
-		const deletions        = tombstones.filter( ( deletion ) => ( deletion.updated > server.push ) );
-		const changedFavorites = tracks.filter( ( track ) => ( ( track.favUpdated === undefined ) ? 0 : track.favUpdated ) > server.push );
+		const changedAreas     = state.areas.filter( ( area ) => updatedOf( area ) > state.server.push );
+		const changedTracks    = state.tracks.filter( ( track ) => updatedOf( track ) > state.server.push );
+		const deletions        = state.tombstones.filter( ( deletion ) => ( deletion.updated > state.server.push ) );
+		const changedFavorites = state.tracks.filter( ( track ) => ( ( track.favUpdated === undefined ) ? 0 : track.favUpdated ) > state.server.push );
 		const toPayload        = ( track ) =>
 		( {
 			id      : String( track.id ),
@@ -1289,7 +1180,7 @@ async function syncNow( manual )
 			const isLast  = ( i === ( chunks.length - 1 ) );
 			const body =
 			{
-				since   : ( isLast === true ) ? server.pull : null,
+				since   : ( isLast === true ) ? state.server.pull : null,
 				areas   : ( isFirst === true ) ? changedAreas : [],
 				deleted : ( isFirst === true ) ? deletions : [],
 				tracks  : chunks[ i ].map( toPayload ),
@@ -1298,7 +1189,7 @@ async function syncNow( manual )
 			const httpResponse = await fetch( serverUrl(),
 				{
 					method  : 'POST',
-					headers : { 'Content-Type': 'application/json', 'X-TW-Token': server.token },
+					headers : { 'Content-Type': 'application/json', 'X-TW-Token': state.server.token },
 					body    : JSON.stringify( body ),
 				} );
 
@@ -1330,28 +1221,28 @@ async function syncNow( manual )
 
 		for( const serverArea of serverAreas )
 		{
-			const index = areas.findIndex( ( area ) => sameId( area.id, serverArea.id ) );
+			const index = state.areas.findIndex( ( area ) => sameId( area.id, serverArea.id ) );
 
 			if( serverArea.deleted === true )
 			{
-				if( ( index >= 0 ) && ( areas.length > 1 ) && ( updatedOf( areas[ index ] ) <= serverArea.updated ) )
+				if( ( index >= 0 ) && ( state.areas.length > 1 ) && ( updatedOf( state.areas[ index ] ) <= serverArea.updated ) )
 				{
-					areas.splice( index, 1 );
+					state.areas.splice( index, 1 );
 
 					changed = true;
 				}
 			}
 			else if( index < 0 )
 			{
-				areas.push( { id: serverArea.id, name: serverArea.name, updated: serverArea.updated } );
+				state.areas.push( { id: serverArea.id, name: serverArea.name, updated: serverArea.updated } );
 
 				changed = true;
 			}
-			else if( serverArea.updated > updatedOf( areas[ index ] ) )
+			else if( serverArea.updated > updatedOf( state.areas[ index ] ) )
 			{
-				areas[ index ].name    = serverArea.name;
-				areas[ index ].updated = serverArea.updated;
-				changed                = true;
+				state.areas[ index ].name    = serverArea.name;
+				state.areas[ index ].updated = serverArea.updated;
+				changed                      = true;
 			}
 		}
 
@@ -1359,20 +1250,20 @@ async function syncNow( manual )
 
 		for( const serverTrack of serverTracks )
 		{
-			const index = tracks.findIndex( ( track ) => sameId( track.id, serverTrack.id ) );
+			const index = state.tracks.findIndex( ( track ) => sameId( track.id, serverTrack.id ) );
 
 			if( serverTrack.deleted === true )
 			{
-				if( ( index >= 0 ) && ( updatedOf( tracks[ index ] ) <= serverTrack.updated ) )
+				if( ( index >= 0 ) && ( updatedOf( state.tracks[ index ] ) <= serverTrack.updated ) )
 				{
-					tracks.splice( index, 1 );
+					state.tracks.splice( index, 1 );
 
 					changed = true;
 				}
 			}
 			else if( index < 0 )
 			{
-				tracks.push
+				state.tracks.push
 					( {
 						id      : serverTrack.id,
 						area    : serverTrack.area,
@@ -1385,10 +1276,10 @@ async function syncNow( manual )
 
 				changed = true;
 			}
-			else if( serverTrack.updated > updatedOf( tracks[ index ] ) )
+			else if( serverTrack.updated > updatedOf( state.tracks[ index ] ) )
 			{
 				// Points never change after recording, so only these fields are updated
-				Object.assign( tracks[ index ], { area: serverTrack.area, name: serverTrack.name, updated: serverTrack.updated } );
+				Object.assign( state.tracks[ index ], { area: serverTrack.area, name: serverTrack.name, updated: serverTrack.updated } );
 
 				changed = true;
 			}
@@ -1399,7 +1290,7 @@ async function syncNow( manual )
 		{
 			const serverFavorites = new Set( reply.favs.map( String ) );
 
-			for( const track of tracks )
+			for( const track of state.tracks )
 			{
 				if( ( ( track.favUpdated === undefined ) ? 0 : track.favUpdated ) > startedAt )
 				{
@@ -1418,27 +1309,27 @@ async function syncNow( manual )
 		}
 
 		// Tracks whose area was deleted elsewhere move to the first area
-		for( const track of tracks )
+		for( const track of state.tracks )
 		{
-			if( areas.some( ( area ) => sameId( area.id, track.area ) ) === false )
+			if( state.areas.some( ( area ) => sameId( area.id, track.area ) ) === false )
 			{
-				track.area = areas[ 0 ].id;
+				track.area = state.areas[ 0 ].id;
 			}
 		}
 
-		if( areas.some( ( area ) => ( area.id === settings.area ) ) === false )
+		if( state.areas.some( ( area ) => ( area.id === state.settings.area ) ) === false )
 		{
-			settings.area = areas[ 0 ].id;
+			state.settings.area = state.areas[ 0 ].id;
 
-			save( SETTINGS_KEY, settings );
+			save( SETTINGS_KEY, state.settings );
 		}
 
-		server.pull = reply.now;
-		server.push = startedAt;
+		state.server.pull = reply.now;
+		state.server.push = startedAt;
 
-		save( SERVER_KEY, server );
-		save( TRACKS_KEY, tracks );
-		save( AREAS_KEY, areas );
+		save( SERVER_KEY, state.server );
+		save( TRACKS_KEY, state.tracks );
+		save( AREAS_KEY, state.areas );
 
 		if( changed === true )
 		{
@@ -1467,12 +1358,12 @@ async function syncNow( manual )
 	}
 }
 
-$( '#srvUrl' ).value = server.url;
-$( '#srvTok' ).value = server.token;
+$( '#srvUrl' ).value = state.server.url;
+$( '#srvTok' ).value = state.server.token;
 
-if( server.token !== '' )
+if( state.server.token !== '' )
 {
-	setStatus( 'Ready. Last sync: ' + ( ( server.pull > 0 ) ? new Date( server.pull ).toLocaleString() : 'never' ) );
+	setStatus( 'Ready. Last sync: ' + ( ( state.server.pull > 0 ) ? new Date( state.server.pull ).toLocaleString() : 'never' ) );
 }
 
 // Changing the server or token resets the markers so the next sync transfers everything
@@ -1481,16 +1372,16 @@ $( '#srvSave' ).onclick = () =>
 	const url   = $( '#srvUrl' ).value.trim();
 	const token = $( '#srvTok' ).value.trim();
 
-	if( ( url !== server.url ) || ( token !== server.token ) )
+	if( ( url !== state.server.url ) || ( token !== state.server.token ) )
 	{
-		server.pull = 0;
-		server.push = 0;
+		state.server.pull = 0;
+		state.server.push = 0;
 	}
 
-	server.url   = url;
-	server.token = token;
+	state.server.url   = url;
+	state.server.token = token;
 
-	save( SERVER_KEY, server );
+	save( SERVER_KEY, state.server );
 	syncNow( true );
 };
 
@@ -1507,16 +1398,16 @@ if( ( unfinishedWalk !== null )
 	&& ( confirm( 'Recover an unfinished recording (' + formatKm( trackLength( unfinishedWalk.pts ) ) + ')?' ) === true )
 )
 {
-	if( areas.some( ( area ) => ( area.id === unfinishedWalk.area ) ) === false )
+	if( state.areas.some( ( area ) => ( area.id === unfinishedWalk.area ) ) === false )
 	{
-		unfinishedWalk.area = settings.area;
+		unfinishedWalk.area = state.settings.area;
 	}
 
 	unfinishedWalk.updated = Date.now();
 	unfinishedWalk.name    = walkName( unfinishedWalk.area );
 
-	tracks.push( unfinishedWalk );
-	save( TRACKS_KEY, tracks );
+	state.tracks.push( unfinishedWalk );
+	save( TRACKS_KEY, state.tracks );
 }
 
 localStorage.removeItem( CURRENT_KEY );

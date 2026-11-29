@@ -235,6 +235,7 @@ input[type='range']
 {
 	font-variant-numeric : tabular-nums;
 	font-size            : 11px;
+	white-space          : pre-line;
 }
 
 .track-toggle,
