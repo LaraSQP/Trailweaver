@@ -10,8 +10,10 @@
 import { distanceMeters, trackLength } from './js/geo.js';
 import { formatKm, formatClock, formatDuration, trackSeconds } from './js/format.js';
 import { computePaths } from './js/paths.js';
-import { buildGpx, parseGpx } from './js/gpx.js';
-import { buildIndex, addToIndex, isDuplicate } from './js/tracks.js';
+
+import { buildGpx } from './js/gpx.js';
+import { download, safeFileName, buildGeoJson, importGpx } from './js/transfer.js';
+import { makeDemoTracks } from './js/demo.js';
 
 const $ = ( selector ) => document.querySelector( selector );
 
@@ -312,6 +314,7 @@ function stopRecording()
 
 		tracks.push( activeWalk );
 		save( TRACKS_KEY, tracks );
+
 		toast( 'Saved ' + formatKm( trackLength( activeWalk.pts ) ) );
 	}
 	else
@@ -526,6 +529,7 @@ const moveTrack = ( track, targetArea ) =>
 	autoSync();
 	save( TRACKS_KEY, tracks );
 	refresh();
+
 	toast( 'Moved to ' + targetArea.name );
 };
 
@@ -865,6 +869,7 @@ $( '#pathReset' ).onclick = () =>
 	bindSetting( 'maxacc', 'maxacc', 'vAcc', ' m' );
 	save( SETTINGS_KEY, settings );
 	refresh();
+
 	toast( 'Path settings reset' );
 };
 
@@ -893,16 +898,6 @@ for( const tabButton of document.querySelectorAll( '.tabs button' ) )
 	};
 }
 
-function download( fileName, text, type )
-{
-	const link    = document.createElement( 'a' );
-	link.href     = URL.createObjectURL( new Blob( [ text ], { type: type } ) );
-	link.download = fileName;
-
-	link.click();
-	setTimeout( () => URL.revokeObjectURL( link.href ), 1000 );
-}
-
 const exportGpx = ( trackList, fileName ) =>
 {
 	if( trackList.length === 0 )
@@ -920,12 +915,11 @@ const exportGpx = ( trackList, fileName ) =>
 	download( fileName, buildGpx( trackList, areaNameOf ), 'application/gpx+xml' );
 };
 
-const safeName = () => currentArea().name.replace( /[^\p{L}\p{N}]+/gu, '_' );
+const safeName = () => safeFileName( currentArea().name );
 
 $( '#exGpx' ).onclick = () => exportGpx( areaTracks(), 'trailweaver-' + safeName() + '.gpx' );
 $( '#exAll' ).onclick = () => exportGpx( tracks, 'trailweaver-all-areas.gpx' );
 
-// GeoJSON coordinates are [longitude, latitude], the reverse of the internal [lat, lng]
 $( '#exGeo' ).onclick = () =>
 {
 	if( lastLines.length === 0 )
@@ -933,91 +927,34 @@ $( '#exGeo' ).onclick = () =>
 		return toast( 'No paths yet – lower the pass threshold?' );
 	}
 
-	const features = lastLines.map( ( line ) =>
-	( {
-		type       : 'Feature',
-		properties : { passes: line.passes },
-		geometry   :
-		{
-			type        : 'LineString',
-			coordinates : line.points.map( ( point ) => [ point[ 1 ], point[ 0 ] ] ),
-		},
-	} ) );
-
-	const collection = { type: 'FeatureCollection', features: features };
-
-	download
-		(
-			'trailweaver-paths-' + safeName() + '.geojson',
-			JSON.stringify( collection ),
-			'application/geo+json'
-		);
+	download( 'trailweaver-paths-' + safeName() + '.geojson', buildGeoJson( lastLines ), 'application/geo+json' );
 };
 
 $( '#imp' ).onclick = () => $( '#file' ).click();
 
 $( '#file' ).onchange = async ( event ) =>
 {
-	let added   = 0;
-	let skipped = 0;
-
-	const knownTracks = buildIndex( tracks );
+	const entries = [];
 
 	for( const file of event.target.files )
 	{
-		for( const parsed of parseGpx( await file.text() ) )
-		{
-			// The same walk may already be stored, or appear twice in the file
-			if( isDuplicate( knownTracks, parsed ) === true )
-			{
-				skipped++;
-
-				continue;
-			}
-
-			let importArea;
-
-			if( parsed.areaName !== '' )
-			{
-				importArea = areas.find( ( area ) => ( area.name === parsed.areaName ) );
-
-				if( importArea === undefined )
-				{
-					importArea = { id: 'a' + Date.now() + '_' + added, name: parsed.areaName, updated: Date.now() };
-
-					areas.push( importArea );
-				}
-			}
-
-			const trackName = ( parsed.name !== '' ) ? parsed.name : file.name;
-
-			// "+ added" keeps ids unique within one import
-			const track =
-			{
-				area    : ( importArea !== undefined ) ? importArea.id : settings.area,
-				updated : Date.now(),
-				id      : Date.now() + added,
-				name    : trackName,
-				start   : parsed.pts[ 0 ][ 2 ],
-				visible : true,
-				pts     : parsed.pts,
-			};
-
-			tracks.push( track );
-			addToIndex( knownTracks, track );
-
-			added++;
-		}
+		entries.push( { fileName: file.name, text: await file.text() } );
 	}
 
 	event.target.value = '';
+
+	const result = importGpx( entries, tracks, areas, settings.area );
+
+	result.areas.forEach( ( area ) => areas.push( area ) );
+	result.tracks.forEach( ( track ) => tracks.push( track ) );
 
 	save( TRACKS_KEY, tracks );
 	save( AREAS_KEY, areas );
 	refresh();
 	fitAll();
 	autoSync();
-	toast( added + ' track(s) imported' + ( ( skipped > 0 ) ? ', ' + skipped + ' duplicate(s) skipped' : '' ) );
+
+	toast( result.tracks.length + ' track(s) imported' + ( ( result.skipped > 0 ) ? ', ' + result.skipped + ' duplicate(s) skipped' : '' ) );
 };
 
 $( '#wipe' ).onclick = () =>
@@ -1034,68 +971,20 @@ $( '#wipe' ).onclick = () =>
 	}
 };
 
-// Adds 7 synthetic walks along one loose route; each wobbles randomly around it, like a person wandering
+// Adds 7 demo walks around the map center
 $( '#demo' ).onclick = () =>
 {
-	const center         = map.getCenter();
-	const origin         = [ center.lat, center.lng ];
-	const degPerMeterLat = 1 / 110540;
-	const degPerMeterLng = 1 / ( 111320 * Math.cos( ( origin[ 0 ] * Math.PI ) / 180 ) );
-	const route =
-		[
-			[ -300, -200 ],
-			[ -100, -50 ],
-			[ 80, 40 ],
-			[ 250, 220 ],
-			[ 400, 150 ],
-		];
+	const center = map.getCenter();
 
-	for( let walkIndex = 0; walkIndex < 7; walkIndex++ )
+	for( const track of makeDemoTracks( [ center.lat, center.lng ], settings.area, Date.now() ) )
 	{
-		const pts = [];
-		let drift = [ 0, 0 ];
-		let time  = Math.round( Date.now() / 1000 ) - 86400 * ( 7 - walkIndex );
-
-		for( let i = 1; i < route.length; i++ )
-		{
-			const legStart = route[ i - 1 ];
-			const legEnd   = route[ i ];
-			const samples  = Math.round( Math.hypot( legEnd[ 0 ] - legStart[ 0 ], legEnd[ 1 ] - legStart[ 1 ] ) / 5 );
-
-			for( let sample = 0; sample < samples; sample++ )
-			{
-				drift =
-					[
-						drift[ 0 ] * 0.93 + ( Math.random() - 0.5 ) * 9,
-						drift[ 1 ] * 0.93 + ( Math.random() - 0.5 ) * 9,
-					];
-
-				const x = legStart[ 0 ] + ( ( legEnd[ 0 ] - legStart[ 0 ] ) * sample ) / samples + drift[ 0 ];
-				const y = legStart[ 1 ] + ( ( legEnd[ 1 ] - legStart[ 1 ] ) * sample ) / samples + drift[ 1 ];
-
-				time += 4;
-
-				pts.push( [ +( origin[ 0 ] + y * degPerMeterLat ).toFixed( 6 ), +( origin[ 1 ] + x * degPerMeterLng ).toFixed( 6 ), time ] );
-			}
-		}
-
-		const track =
-		{
-			area    : settings.area,
-			updated : Date.now(),
-			id      : Date.now() + walkIndex,
-			name    : 'Demo walk ' + ( walkIndex + 1 ),
-			start   : pts[ 0 ][ 2 ],
-			visible : true,
-			pts     : pts,
-		};
-
 		tracks.push( track );
 	}
 
 	save( TRACKS_KEY, tracks );
 	refresh();
 	fitAll();
+
 	toast( 'Demo walks added – paths emerge where they overlap' );
 };
 

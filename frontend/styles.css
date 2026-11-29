@@ -233,7 +233,8 @@ input[type='range']
 
 .track-head
 {
-	font-variant-numeric: tabular-nums;
+	font-variant-numeric : tabular-nums;
+	font-size            : 11px;
 }
 
 .track-toggle,
