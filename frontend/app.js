@@ -7,6 +7,12 @@
 // "updated" is a millisecond timestamp bumped on every change; sync uses it for last-write-wins
 // "favUpdated" only marks an unsent favorite change; it never goes to the server
 
+import { distanceMeters, trackLength } from './js/geo.js';
+import { formatKm, formatClock, formatDuration, trackSeconds } from './js/format.js';
+import { computePaths } from './js/paths.js';
+import { buildGpx, parseGpx } from './js/gpx.js';
+import { buildIndex, addToIndex, isDuplicate } from './js/tracks.js';
+
 const $ = ( selector ) => document.querySelector( selector );
 
 const TRACKS_KEY   = 'trailweaver.tracks.v1';
@@ -54,71 +60,6 @@ function toast( message )
 	toast.hideTimer = setTimeout( () => box.classList.remove( 'show' ), 2600 );
 }
 
-// Haversine distance in meters between [lat, lng] points; extra array elements are ignored
-function distanceMeters( from, to )
-{
-	const earthRadius = 6371000;
-	const degToRad    = Math.PI / 180;
-	const deltaLat    = ( to[ 0 ] - from[ 0 ] ) * degToRad;
-	const deltaLng    = ( to[ 1 ] - from[ 1 ] ) * degToRad;
-	const haversine =
-		Math.sin( deltaLat / 2 ) ** 2 +
-		Math.cos( from[ 0 ] * degToRad ) * Math.cos( to[ 0 ] * degToRad ) * Math.sin( deltaLng / 2 ) ** 2;
-
-	return 2 * earthRadius * Math.asin( Math.sqrt( haversine ) );
-}
-
-const trackLength = ( points ) =>
-{
-	let meters = 0;
-
-	for( let i = 1; i < points.length; i++ )
-	{
-		meters += distanceMeters( points[ i - 1 ], points[ i ] );
-	}
-
-	return meters;
-};
-
-const formatKm = ( meters ) => ( meters / 1000 ).toFixed( 2 ) + ' km';
-
-// Clock style time: m:ss, or h:mm:ss from one hour on
-const formatClock = ( seconds ) =>
-{
-	seconds     = Math.max( 0, Math.round( seconds ) );
-	const hours = Math.floor( seconds / 3600 );
-	const mins  = Math.floor( ( seconds % 3600 ) / 60 );
-
-	return (
-		( ( hours > 0 ) ? hours + ':' + String( mins ).padStart( 2, '0' ) : mins ) +
-		':' +
-		String( seconds % 60 ).padStart( 2, '0' )
-	);
-};
-
-// Elapsed time as 1h 25m, or 15m under an hour; rounds to the closest minute but never below 1m
-const formatDuration = ( seconds ) =>
-{
-	const totalMins = Math.max( 1, Math.round( seconds / 60 ) );
-	const hours     = Math.floor( totalMins / 60 );
-	const mins      = totalMins % 60;
-
-	return ( ( hours > 0 ) ? hours + 'h ' : '' ) + mins + 'm';
-};
-
-// Seconds from the start tap to the last point; 0 when the track has no usable times
-const trackSeconds = ( track ) =>
-{
-	const lastPoint = track.pts[ track.pts.length - 1 ];
-
-	if( ( lastPoint === undefined ) || ( Number.isFinite( track.start ) === false ) || ( track.start <= 0 ) || ( Number.isFinite( lastPoint[ 2 ] ) === false ) )
-	{
-		return 0;
-	}
-
-	return Math.max( 0, lastPoint[ 2 ] - track.start );
-};
-
 // Data saved by older versions may lack "updated"; treat that as 0
 const updatedOf = ( item ) => ( ( item.updated === undefined ) ? 0 : item.updated );
 
@@ -156,7 +97,7 @@ let activeWalk = null;
 let geoWatchId = null;
 let wakeLock   = null;
 let statsTimer = null;
-let lastEdges  = [];
+let lastLines  = [];
 
 // Migration for data without areas or timestamps. The fixed 'default' id lets devices share one default area when synced
 if( ( Array.isArray( areas ) === false ) || ( areas.length === 0 ) )
@@ -488,160 +429,6 @@ $( '#blackLayer' ).onclick = () =>
 	themeMeta.content = themeColor;
 };
 
-// 3-point moving average to calm GPS jitter; the end points are kept as they are
-function smooth( points )
-{
-	if( points.length < 3 )
-	{
-		return points;
-	}
-
-	const smoothed = [];
-
-	for( let i = 0; i < points.length; i++ )
-	{
-		if( ( i === 0 ) || ( i === points.length - 1 ) )
-		{
-			smoothed.push( points[ i ] );
-		}
-		else
-		{
-			smoothed.push
-				( [
-					( points[ i - 1 ][ 0 ] + points[ i ][ 0 ] + points[ i + 1 ][ 0 ] ) / 3,
-					( points[ i - 1 ][ 1 ] + points[ i ][ 1 ] + points[ i + 1 ][ 1 ] ) / 3,
-				] );
-		}
-	}
-
-	return smoothed;
-}
-
-// Path detection. A grid of cell-sized squares is laid over the ground and each track is converted
-// into the sequence of cells it passes through. Every step between neighboring cells is a "link"
-// Links used by at least minPasses DIFFERENT tracks are paths. Walks that stay within about one
-// cell of each other share cells, which is what merges meandering walks into one path
-// Returns { edges: [{ from, to, passes }], maxPasses, totalMeters } where totalMeters is the total length of the paths
-function computePaths( trackList, cellSize, minPasses )
-{
-	const usable = trackList.filter( ( track ) => ( track.pts.length > 1 ) );
-
-	if( usable.length === 0 )
-	{
-		return { edges: [], maxPasses: 0, totalMeters: 0 };
-	}
-
-	// Local meters around the first point
-	const originLat       = usable[ 0 ].pts[ 0 ][ 0 ];
-	const originLng       = usable[ 0 ].pts[ 0 ][ 1 ];
-	const metersPerDegLng = 111320 * Math.cos( ( originLat * Math.PI ) / 180 );
-	const metersPerDegLat = 110540;
-
-	// Link key "cellA|cellB" (sorted, so both directions match) -> number of tracks that used it
-	const counts = new Map();
-
-	for( const track of usable )
-	{
-		const meterPoints  = smooth( track.pts ).map( ( point ) => [ ( point[ 1 ] - originLng ) * metersPerDegLng, ( point[ 0 ] - originLat ) * metersPerDegLat ] );
-		const cellSequence = [];
-		let previousKey    = null;
-
-		const addCell = ( x, y ) =>
-		{
-			const cellX = Math.floor( x / cellSize );
-			const cellY = Math.floor( y / cellSize );
-			const key   = cellX + ',' + cellY;
-
-			if( key !== previousKey )
-			{
-				cellSequence.push( [ cellX, cellY ] );
-				previousKey = key;
-			}
-		};
-
-		addCell( meterPoints[ 0 ][ 0 ], meterPoints[ 0 ][ 1 ] );
-
-		for( let i = 1; i < meterPoints.length; i++ )
-		{
-			const deltaX = meterPoints[ i ][ 0 ] - meterPoints[ i - 1 ][ 0 ];
-			const deltaY = meterPoints[ i ][ 1 ] - meterPoints[ i - 1 ][ 1 ];
-			const gap    = Math.hypot( deltaX, deltaY );
-
-			// A jump over 250 m is a GPS gap: break the sequence instead of drawing a straight line
-			if( gap > 250 )
-			{
-				cellSequence.push( null );
-				previousKey = null;
-
-				addCell( meterPoints[ i ][ 0 ], meterPoints[ i ][ 1 ] );
-
-				continue;
-			}
-
-			// Half-cell steps so no cell is skipped between distant points
-			const steps = Math.max( 1, Math.ceil( gap / ( cellSize / 2 ) ) );
-
-			for( let step = 1; step <= steps; step++ )
-			{
-				addCell( meterPoints[ i - 1 ][ 0 ] + ( deltaX * step ) / steps, meterPoints[ i - 1 ][ 1 ] + ( deltaY * step ) / steps );
-			}
-		}
-
-		// Each link counts once per track, so pacing over the same ground is still one walk
-		const seen = new Set();
-
-		for( let i = 1; i < cellSequence.length; i++ )
-		{
-			const fromCell = cellSequence[ i - 1 ];
-			const toCell   = cellSequence[ i ];
-
-			if( ( fromCell === null ) || ( toCell === null ) )
-			{
-				continue;
-			}
-
-			const fromKey = fromCell.join( ',' );
-			const toKey   = toCell.join( ',' );
-			const linkKey = ( fromKey < toKey ) ? fromKey + '|' + toKey : toKey + '|' + fromKey;
-
-			if( seen.has( linkKey ) === false )
-			{
-				seen.add( linkKey );
-
-				const previousCount = counts.get( linkKey );
-
-				counts.set( linkKey, ( previousCount === undefined ) ? 1 : previousCount + 1 );
-			}
-		}
-	}
-
-	const cellToLatLng = ( cell ) => [ originLat + ( ( cell[ 1 ] + 0.5 ) * cellSize ) / metersPerDegLat, originLng + ( ( cell[ 0 ] + 0.5 ) * cellSize ) / metersPerDegLng ];
-	const edges        = [];
-
-	let maxPasses   = 0;
-	let totalMeters = 0;
-
-	for( const [ linkKey, passes ] of counts )
-	{
-		if( passes < minPasses )
-		{
-			continue;
-		}
-
-		const [ fromCell, toCell ] = linkKey.split( '|' ).map( ( text ) => text.split( ',' ).map( Number ) );
-		const fromLatLng           = cellToLatLng( fromCell );
-		const toLatLng             = cellToLatLng( toCell );
-
-		edges.push( { from: fromLatLng, to: toLatLng, passes: passes } );
-
-		maxPasses = Math.max( maxPasses, passes );
-
-		totalMeters += distanceMeters( fromLatLng, toLatLng );
-	}
-
-	return { edges: edges, maxPasses: maxPasses, totalMeters: totalMeters };
-}
-
 // Yellow (few passes) to red (many passes)
 const rampColor = ( passes, maxPasses ) =>
 {
@@ -670,18 +457,19 @@ function refresh()
 	}
 
 	const paths = computePaths( visibleTracks, +settings.cell, +settings.minp );
-	lastEdges   = paths.edges;
+	lastLines   = paths.lines;
 
-	for( const edge of paths.edges )
+	for( const line of paths.lines )
 	{
-		L.polyline( [ edge.from, edge.to ],
+		L.polyline( line.points,
 			{
-				color   : rampColor( edge.passes, paths.maxPasses ),
-				weight  : 3 + Math.min( 6, edge.passes - settings.minp ),
-				opacity : 0.95,
-				lineCap : 'round',
+				color    : rampColor( line.passes, paths.maxPasses ),
+				weight   : 3 + Math.min( 6, line.passes - settings.minp ),
+				opacity  : 0.95,
+				lineCap  : 'round',
+				lineJoin : 'round',
 			} )
-			.bindTooltip( edge.passes + ' passes' )
+			.bindTooltip( line.passes + ' passes' )
 			.addTo( pathLayer );
 	}
 
@@ -741,6 +529,28 @@ const moveTrack = ( track, targetArea ) =>
 	toast( 'Moved to ' + targetArea.name );
 };
 
+// Date as month/day in the device's own order, eg 11/29 (empty if the track has no start time)
+const shortDate = ( track ) =>
+{
+	if( ( Number.isFinite( track.start ) === true ) && ( track.start > 0 ) )
+	{
+		return new Date( track.start * 1000 ).toLocaleDateString( [], { month: 'numeric', day: 'numeric' } );
+	}
+
+	return '';
+};
+
+// What to call a track in prompts and labels: its name, else its date
+const trackLabel = ( track ) =>
+{
+	if( ( track.name || '' ) !== '' )
+	{
+		return track.name;
+	}
+
+	return ( shortDate( track ) !== '' ) ? shortDate( track ) : 'track';
+};
+
 const pickArea = ( track, otherAreas ) =>
 {
 	const body     = document.createElement( 'div' );
@@ -748,7 +558,7 @@ const pickArea = ( track, otherAreas ) =>
 
 	const title       = document.createElement( 'p' );
 	title.className   = 'moveTitle';
-	title.textContent = 'Move "' + track.name + '" to:';
+	title.textContent = 'Move "' + trackLabel( track ) + '" to:';
 
 	const list     = document.createElement( 'div' );
 	list.className = 'moveList';
@@ -770,6 +580,7 @@ const pickArea = ( track, otherAreas ) =>
 		radio.onchange = () =>
 		{
 			moveDialog.close();
+
 			moveTrack( track, area );
 		};
 
@@ -786,6 +597,9 @@ const pickArea = ( track, otherAreas ) =>
 	moveDialog.replaceChildren( body );
 	moveDialog.showModal();
 };
+
+// Ids of the tracks whose card is expanded; kept here because renderList() rebuilds every card
+const expandedTracks = new Set();
 
 function renderList()
 {
@@ -809,32 +623,44 @@ function renderList()
 		checkbox.type    = 'checkbox';
 		checkbox.checked = ( track.visible !== false );
 
-		checkbox.setAttribute( 'aria-label', 'Show ' + track.name + ' on map' );
+		checkbox.setAttribute( 'aria-label', 'Show ' + trackLabel( track ) + ' on map' );
 
 		checkbox.className = 'track-check';
 
 		const info     = document.createElement( 'div' );
 		info.className = 'track-info';
 
+		// Header, always visible: short date · distance · time
+		const seconds = trackSeconds( track );
+		const parts   = [ shortDate( track ), formatKm( trackLength( track.pts ) ), ( seconds > 0 ) ? formatDuration( seconds ) : '' ];
+
+		const headLine       = document.createElement( 'div' );
+		headLine.className   = 'track-head';
+		headLine.textContent = parts.filter( ( part ) => ( part !== '' ) ).join( ' · ' );
+
+		info.append( headLine );
+
+		// Details, shown when expanded: name, full timestamp · points, then the action buttons
+		const details     = document.createElement( 'div' );
+		details.className = 'track-details';
+
 		const nameLine       = document.createElement( 'div' );
 		nameLine.className   = 'track-name';
-		nameLine.textContent = track.name;
+		nameLine.textContent = track.name || '';
+		nameLine.hidden      = ( nameLine.textContent === '' );
 
-		const dateLine     = document.createElement( 'div' );
-		dateLine.className = 'track-date';
+		const stampParts = [];
 
 		if( ( Number.isFinite( track.start ) === true ) && ( track.start > 0 ) )
 		{
-			dateLine.textContent = new Date( track.start * 1000 ).toLocaleString( [], { dateStyle: 'short', timeStyle: 'short' } );
+			stampParts.push( new Date( track.start * 1000 ).toLocaleString( [], { dateStyle: 'short', timeStyle: 'short' } ) );
 		}
 
-		const metaLine     = document.createElement( 'div' );
-		metaLine.className = 'track-meta';
+		stampParts.push( track.pts.length + ' pts' );
 
-		const seconds        = trackSeconds( track );
-		metaLine.textContent = formatKm( trackLength( track.pts ) ) + ' · ' + track.pts.length + ' pts' + ( ( seconds > 0 ) ? ' · ' + formatDuration( seconds ) : '' );
-
-		info.append( nameLine, dateLine, metaLine );
+		const stampLine       = document.createElement( 'div' );
+		stampLine.className   = 'track-date';
+		stampLine.textContent = stampParts.join( ' · ' );
 
 		const actions     = document.createElement( 'div' );
 		actions.className = 'track-actions';
@@ -844,11 +670,48 @@ function renderList()
 		const renameButton   = iconButton( 'edit', 'rename', 'Rename track' );
 		const deleteButton   = iconButton( 'trash', 'delete', 'Delete track' );
 		const favoriteButton = iconButton( 'star-empty', 'fav', 'Favorite' );
+		const toggleButton   = iconButton( 'chevron-down', 'toggle', 'Show details' );
+
+		toggleButton.classList.add( 'track-toggle' );
+		favoriteButton.classList.add( 'track-fav' );
 
 		setFavoriteIcon( favoriteButton, ( track.favorite === true ) );
 
-		actions.append( zoomButton, moveButton, renameButton, deleteButton, favoriteButton );
-		row.append( checkbox, info, actions );
+		actions.append( zoomButton, moveButton, renameButton, deleteButton );
+		details.append( nameLine, stampLine, actions );
+		row.append( checkbox, info, favoriteButton, toggleButton, details );
+
+		// Collapsed: checkbox, name, short date. Expanded: full date, details and the action buttons
+		const setOpen = ( open ) =>
+		{
+			const label = ( open === true ) ? 'Hide details' : 'Show details';
+
+			row.classList.toggle( 'open', open );
+
+			toggleButton.firstChild.className = 'codicon codicon-' + ( ( open === true ) ? 'chevron-up' : 'chevron-down' ) + ' ico ic-toggle';
+			toggleButton.title                = label;
+
+			toggleButton.setAttribute( 'aria-label', label );
+			toggleButton.setAttribute( 'aria-expanded', String( open ) );
+		};
+
+		toggleButton.onclick = () =>
+		{
+			const open = ( row.classList.contains( 'open' ) === false );
+
+			if( open === true )
+			{
+				expandedTracks.add( track.id );
+			}
+			else
+			{
+				expandedTracks.delete( track.id );
+			}
+
+			setOpen( open );
+		};
+
+		setOpen( expandedTracks.has( track.id ) );
 
 		moveButton.onclick = () =>
 		{
@@ -1040,7 +903,6 @@ function download( fileName, text, type )
 	setTimeout( () => URL.revokeObjectURL( link.href ), 1000 );
 }
 
-// Each track gets <type>trailweaver:AreaName</type> so importing the file restores its area
 const exportGpx = ( trackList, fileName ) =>
 {
 	if( trackList.length === 0 )
@@ -1048,35 +910,14 @@ const exportGpx = ( trackList, fileName ) =>
 		return toast( 'Nothing to export' );
 	}
 
-	const escapeXml = ( text ) => String( text ).replace( /&/g, '&amp;' ).replace( /</g, '&lt;' );
-	const trackXml  = [];
-
-	for( const track of trackList )
+	const areaNameOf = ( areaId ) =>
 	{
-		const owner    = areas.find( ( area ) => ( area.id === track.area ) );
-		const areaName = ( owner !== undefined ) ? owner.name : '';
+		const owner = areas.find( ( area ) => ( area.id === areaId ) );
 
-		let segment = '';
+		return ( owner !== undefined ) ? owner.name : '';
+	};
 
-		for( const point of track.pts )
-		{
-			const hasTime = ( Number.isFinite( point[ 2 ] ) === true ) && ( point[ 2 ] !== 0 );
-			const timeTag = ( hasTime === true ) ? `<time>${new Date( point[ 2 ] * 1000 ).toISOString()}</time>` : '';
-
-			segment += `<trkpt lat = "${point[ 0 ]}" lon="${point[ 1 ]}">${timeTag}</trkpt>`;
-		}
-
-		trackXml.push( `<trk><name>${escapeXml( track.name )}</name><type>trailweaver:${escapeXml( areaName )}</type><trkseg>${segment}</trkseg></trk>` );
-	}
-
-	const body = trackXml.join( '\n' );
-
-	download
-		(
-			fileName,
-			`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Trailweaver" xmlns="http://www.topografix.com/GPX/1/1">\n${body}\n</gpx>`,
-			'application/gpx+xml'
-		);
+	download( fileName, buildGpx( trackList, areaNameOf ), 'application/gpx+xml' );
 };
 
 const safeName = () => currentArea().name.replace( /[^\p{L}\p{N}]+/gu, '_' );
@@ -1087,22 +928,19 @@ $( '#exAll' ).onclick = () => exportGpx( tracks, 'trailweaver-all-areas.gpx' );
 // GeoJSON coordinates are [longitude, latitude], the reverse of the internal [lat, lng]
 $( '#exGeo' ).onclick = () =>
 {
-	if( lastEdges.length === 0 )
+	if( lastLines.length === 0 )
 	{
 		return toast( 'No paths yet – lower the pass threshold?' );
 	}
 
-	const features = lastEdges.map( ( edge ) =>
+	const features = lastLines.map( ( line ) =>
 	( {
 		type       : 'Feature',
-		properties : { passes: edge.passes },
+		properties : { passes: line.passes },
 		geometry   :
 		{
-			type: 'LineString',
-			coordinates: [
-				[ edge.from[ 1 ], edge.from[ 0 ] ],
-				[ edge.to[ 1 ], edge.to[ 0 ] ],
-			],
+			type        : 'LineString',
+			coordinates : line.points.map( ( point ) => [ point[ 1 ], point[ 0 ] ] ),
 		},
 	} ) );
 
@@ -1120,70 +958,55 @@ $( '#imp' ).onclick = () => $( '#file' ).click();
 
 $( '#file' ).onchange = async ( event ) =>
 {
-	let added = 0;
+	let added   = 0;
+	let skipped = 0;
+
+	const knownTracks = buildIndex( tracks );
 
 	for( const file of event.target.files )
 	{
-		const doc        = new DOMParser().parseFromString( await file.text(), 'text/xml' );
-		const trackNodes = doc.querySelectorAll( 'trk' );
-
-		for( let i = 0; i < trackNodes.length; i++ )
+		for( const parsed of parseGpx( await file.text() ) )
 		{
-			const trackNode = trackNodes[ i ];
-			const pts       = [];
-
-			for( const pointNode of trackNode.querySelectorAll( 'trkpt' ) )
+			// The same walk may already be stored, or appear twice in the file
+			if( isDuplicate( knownTracks, parsed ) === true )
 			{
-				const timeNode = pointNode.querySelector( 'time' );
-				const seconds  = ( timeNode !== null ) ? Math.round( Date.parse( timeNode.textContent ) / 1000 ) : 0;
+				skipped++;
 
-				pts.push( [ +pointNode.getAttribute( 'lat' ), +pointNode.getAttribute( 'lon' ), seconds ] );
+				continue;
 			}
 
-			if( pts.length > 1 )
+			let importArea;
+
+			if( parsed.areaName !== '' )
 			{
-				// Only our own "trailweaver:" marker may create areas; other apps use <type> for things like "hiking"
-				const typeNode = trackNode.querySelector( 'type' );
-				const typeText = ( typeNode !== null ) ? typeNode.textContent.trim()                       : '';
-				const areaName = ( typeText.startsWith( 'trailweaver:' ) === true ) ? typeText.slice( 12 ) : '';
+				importArea = areas.find( ( area ) => ( area.name === parsed.areaName ) );
 
-				let importArea;
-
-				if( areaName !== '' )
+				if( importArea === undefined )
 				{
-					importArea = areas.find( ( area ) => ( area.name === areaName ) );
+					importArea = { id: 'a' + Date.now() + '_' + added, name: parsed.areaName, updated: Date.now() };
 
-					if( importArea === undefined )
-					{
-						importArea = { id: 'a' + Date.now() + '_' + added, name: areaName, updated: Date.now() };
-						areas.push( importArea );
-					}
+					areas.push( importArea );
 				}
-
-				const nameNode = trackNode.querySelector( 'name' );
-				let trackName  = file.name;
-
-				if( ( nameNode !== null ) && ( nameNode.textContent !== '' ) )
-				{
-					trackName = nameNode.textContent;
-				}
-
-				// "+ added" keeps ids unique within one import
-				const track =
-				{
-					area    : ( importArea !== undefined ) ? importArea.id : settings.area,
-					updated : Date.now(),
-					id      : Date.now() + added,
-					name    : trackName + ( ( i > 0 ) ? ' #' + ( i + 1 ) : '' ),
-					start   : pts[ 0 ][ 2 ],
-					visible : true,
-					pts     : pts,
-				};
-
-				tracks.push( track );
-
-				added++;
 			}
+
+			const trackName = ( parsed.name !== '' ) ? parsed.name : file.name;
+
+			// "+ added" keeps ids unique within one import
+			const track =
+			{
+				area    : ( importArea !== undefined ) ? importArea.id : settings.area,
+				updated : Date.now(),
+				id      : Date.now() + added,
+				name    : trackName,
+				start   : parsed.pts[ 0 ][ 2 ],
+				visible : true,
+				pts     : parsed.pts,
+			};
+
+			tracks.push( track );
+			addToIndex( knownTracks, track );
+
+			added++;
 		}
 	}
 
@@ -1194,7 +1017,7 @@ $( '#file' ).onchange = async ( event ) =>
 	refresh();
 	fitAll();
 	autoSync();
-	toast( added + ' track(s) imported' );
+	toast( added + ' track(s) imported' + ( ( skipped > 0 ) ? ', ' + skipped + ' duplicate(s) skipped' : '' ) );
 };
 
 $( '#wipe' ).onclick = () =>

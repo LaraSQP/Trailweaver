@@ -16,11 +16,11 @@
 	--ic-toggle   : #d1ffdd;
 
 	--ic-add    : #7fcf9f;
-	--ic-rename : #ffea00;
+	--ic-rename : #bcb98d;
 	--ic-delete : #e0624a;
 
 	--ic-move : #7a5aa6;
-	--ic-fav  : #72CDA4;
+	--ic-fav  : #ffea00;
 }
 
 *
@@ -194,10 +194,21 @@ input[type='range']
 	width: 100%;
 }
 
+.trackBar
+{
+	margin-bottom: 8px;
+}
+
+.trackBar button
+{
+	flex      : 1;
+	min-width : 0;
+}
+
 .track
 {
 	display               : grid;
-	grid-template-columns : auto minmax(0, 1fr);
+	grid-template-columns : auto minmax(0, 1fr) auto auto;
 	align-items           : start;
 	gap                   : 8px;
 	padding               : 10px;
@@ -220,12 +231,26 @@ input[type='range']
 	min-width: 0;
 }
 
-.track-heading
+.track-head
 {
-	display     : flex;
-	flex-wrap   : wrap;
-	align-items : baseline;
-	gap         : 2px 8px;
+	font-variant-numeric: tabular-nums;
+}
+
+.track-toggle,
+.track-fav
+{
+	align-self: center;
+}
+
+.track-details
+{
+	grid-column : 1 / -1;
+	display     : none;
+}
+
+.track.open .track-details
+{
+	display: block;
 }
 
 .track-name
@@ -242,19 +267,12 @@ input[type='range']
 	margin-top  : 2px;
 }
 
-.track-meta
-{
-	color: var(--mute);
-	font-size            : 12px;
-	font-variant-numeric : tabular-nums;
-	margin-top           : 3px;
-}
-
 .track-actions
 {
-	grid-column : 1 / -1;
-	display     : flex;
-	gap         : 6px;
+	display    : flex;
+	gap        : 6px;
+	margin-top : 8px;
+
 }
 
 .track-actions button
@@ -263,17 +281,6 @@ input[type='range']
 	min-width : 0;
 	padding   : 7px 5px;
 	font-size : 17px;
-}
-
-.trackBar
-{
-	margin-bottom: 8px;
-}
-
-.trackBar button
-{
-	flex      : 1;
-	min-width : 0;
 }
 
 .hint
