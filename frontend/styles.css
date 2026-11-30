@@ -502,14 +502,35 @@ input[type='range']
 	font-size            : 14px;
 }
 
+.sto-label
+{
+	margin-top : 10px;
+	font-size  : 12px;
+	color: var(--mute);
+}
+
+/* js/usage.js puts one fact per line */
+.sto-lines
+{
+	margin      : 4px 0 0;
+	white-space : pre-line;
+}
+
+.sto-total
+{
+	margin               : 12px 0 10px;
+	font-variant-numeric : tabular-nums;
+	font-weight          : 600;
+}
+
 .sto-bar
 {
 	height        : 8px;
 	margin        : 6px 0 4px;
 	border-radius : 4px;
 	overflow      : hidden;
-	background: var(        --surface);
-	border: 1px solid var(  --line);
+	background: var(--surface);
+	border: 1px solid var(--line);
 }
 
 #stoFill
@@ -538,7 +559,7 @@ input[type='range']
 {
 	padding       : 8px 10px;
 	border-radius : 8px;
-	border        : 1px solid currentColor;
+	border: 1px solid currentColor;
 }
 
 .sto-msg.sto-warn
@@ -631,14 +652,20 @@ input[type='range']
 	padding       : 10px;
 	margin-bottom : 6px;
 	border-radius : 10px;
-	background: var(        --surface);
-	border: 1px solid var(  --line);
+	background: var(--surface);
+	border: 1px solid var(--line);
 }
 
 .sizesInfo
 {
 	flex      : 1;
 	min-width : 0;
+}
+
+/* Date on one line, points on the next */
+.sizesInfo .track-date
+{
+	white-space: pre-line;
 }
 
 .sizesSize

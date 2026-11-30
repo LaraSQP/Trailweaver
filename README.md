@@ -1,4 +1,4 @@
-# Trailweaver
+﻿# Trailweaver
 
 Mobile-first, offline-capable web app that records GPS tracks on your device and highlights the paths that emerge where several different walks overlap.
 
@@ -19,6 +19,8 @@ Data stays in your browser, with optional sync to your own PHP and MySQL/MariaDB
 - Areas: separate groups of tracks, with a prompt when you start far away; rename or move tracks, rename or delete areas
 - GPX import (tracks you already have are skipped) and export, GeoJSON path export
 - Demo walks to try the app out; delete all tracks in one step
+- Storage meter: how much of the browser's roughly 5 MB the tracks use, the average size per track, and how many more fit, plus the map tile cache and the total on the device, with warnings at 80% and 95% and a clear message if a save fails
+- Track sizes page: every track with its size, sortable by size, date, or area in either direction
 - Map buttons: center on me, black out the screen to save battery, hide controls
 - Installable, works offline, map tiles cached as you browse
 - Optional token-protected sync across devices (last write wins), including favorites
@@ -42,7 +44,7 @@ Icons are [Codicons](https://github.com/microsoft/vscode-codicons), shown here i
 
 Only checked tracks are drawn and used for path detection.
 
-The Data tab holds the text buttons: export (this area, all areas, paths), import, load demo walks, delete all tracks, and the sync settings.
+The Data tab holds the text buttons: export (this area, all areas, paths), import, load demo walks, delete all tracks, the storage meter with its Track sizes button, and the sync settings.
 
 ## Without installation
 
@@ -70,4 +72,4 @@ For multi-device sync, install your own server:
 
 ## License
 
-**Trailweaver** is released under the [MIT License](LICENSE).
+**Trailweaver** is released under the [MIT License](LICENSE).

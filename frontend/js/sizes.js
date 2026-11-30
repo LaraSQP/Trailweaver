@@ -65,7 +65,7 @@ const sortButton = ( key ) =>
 	const isActive = ( sortBy.key === key );
 	const words    = sort.words[ ( isActive === true ) ? Number( sortBy.descending ) : Number( sort.descending ) ];
 
-	button.className   = 'sm' + ( ( isActive === true ) ? ' active' : '' );
+	button.className   = 'sm' + ( ( isActive === true ) ? ' active'                                     : '' );
 	button.textContent = sort.label + ( ( isActive === true ) ? ( ( sortBy.descending === true ) ? ' ↓' : ' ↑' ) : '' );
 	button.title       = 'Sort by ' + sort.label.toLowerCase() + ', ' + words;
 
@@ -105,7 +105,7 @@ const trackRow = ( row ) =>
 
 	const details       = document.createElement( 'div' );
 	details.className   = 'track-date';
-	details.textContent = [ fullDate( row.track ), row.area, row.track.pts.length + ' pts' ].filter( ( part ) => ( part !== '' ) ).join( ' · ' );
+	details.textContent = [ fullDate( row.track ), 'area: ' + row.area, row.track.pts.length + ' pts' ].filter( ( part ) => ( part !== '' ) ).join( '\n' );
 
 	const size       = document.createElement( 'div' );
 	size.className   = 'sizesSize';

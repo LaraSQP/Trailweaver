@@ -3,7 +3,7 @@
 // version of the app shows up on the second launch after an upload
 
 // Bump SHELL's version to make activate discard old caches
-const SHELL = 'trailweaver-shell-v31';
+const SHELL = 'trailweaver-shell-v32';
 const TILES = 'trailweaver-tiles-v1';
 
 const ASSETS =
@@ -85,7 +85,7 @@ self.addEventListener( 'fetch', ( event ) =>
 						{
 							cache.put( event.request, response.clone() );
 
-							// Tile cache limit: drop the oldest entry above 1500
+							// Tile cache limit: drop the oldest entry above 1500 (also TILE_LIMIT in js/storage.js)
 							if( isTile === true )
 							{
 								cache.keys().then( ( cachedRequests ) =>

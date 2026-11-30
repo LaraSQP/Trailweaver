@@ -1,4 +1,5 @@
-// How much of localStorage the app uses. No page elements here; js/usage.js shows the results
+// How much storage the app uses: localStorage for tracks and settings, and the service worker caches
+// for map tiles and app files. No page elements here; js/usage.js shows the results
 // localStorage holds text, and browsers limit it per site by characters (about 5 million in Chromium,
 // Firefox and Safari), so sizes are counted in characters and shown as bytes. The count is exact; the limit is not
 
@@ -77,4 +78,58 @@ export const measureStorage = ( trackCount ) =>
 		average   : average,
 		room      : ( average > 0 ) ? Math.max( 0, Math.floor( ( STORAGE_LIMIT - used ) / average ) ) : null,
 	};
+};
+
+// Maximum number of cached map tiles; must match the limit in sw.js
+export const TILE_LIMIT = 1500;
+
+// The map tiles and app files kept by sw.js. Cache storage has its own quota, far larger than localStorage's,
+// and the browser only reports its size as an estimate. Cross-origin tiles are counted with padding
+// (their real size is hidden from scripts), so the figure is what the browser charges, not the bytes on disk
+// usage : bytes as reported by the browser, without localStorage (null when the browser does not report it)
+// quota : bytes the browser lets this site use for it (null when unknown)
+// tiles : number of cached map tiles (null when caches are unavailable)
+export const measureCaches = async () =>
+{
+	const result = { usage: null, quota: null, tiles: null };
+
+	try
+	{
+		const estimate = await navigator.storage.estimate();
+
+		// usageDetails (Chromium, including Brave) splits the total by kind and never includes localStorage
+		if( estimate.usageDetails !== undefined )
+		{
+			result.usage = Object.values( estimate.usageDetails ).reduce( ( sum, size ) => sum + size, 0 );
+		}
+		else
+		{
+			result.usage = estimate.usage;
+		}
+
+		result.quota = estimate.quota;
+	}
+	catch
+	{
+		// navigator.storage needs HTTPS and is missing in some browsers
+	}
+
+	try
+	{
+		// Looked up by prefix so a new cache version in sw.js needs no change here; caches.open would create a missing cache
+		const tileCaches = ( await caches.keys() ).filter( ( cacheName ) => cacheName.startsWith( 'trailweaver-tiles-' ) );
+
+		result.tiles = 0;
+
+		for( const cacheName of tileCaches )
+		{
+			result.tiles += ( await ( await caches.open( cacheName ) ).keys() ).length;
+		}
+	}
+	catch
+	{
+		// Cache storage needs HTTPS
+	}
+
+	return result;
 };

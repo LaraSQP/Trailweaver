@@ -1,16 +1,20 @@
-// The Storage section of the Data tab: how full localStorage is, how much a track takes, and warnings
+// The Storage section of the Data tab: how full localStorage is, how much a track takes, warnings,
+// the map tiles and app files kept by the service worker, and the total of both
 // It refreshes itself after every save (see onSave in js/state.js); app.js also calls updateUsage when the Data tab opens
 
 import { $ } from './ui.js';
 import { formatBytes } from './format.js';
 import { state, onSave, TRACKS_KEY } from './state.js';
-import { measureStorage } from './storage.js';
+import { measureStorage, measureCaches, TILE_LIMIT } from './storage.js';
 import { openSizes } from './sizes.js';
 
 // Keys whose last save failed; a later successful save or remove of the same key clears it
 const failedKeys = new Set();
 
 let updateTimer = null;
+
+// Counts updates, so a slow cache measurement never overwrites the result of a newer one
+let updateCount = 0;
 
 // Whole percent, but "<1%" rather than "0%" once anything is stored
 const formatPercent = ( ratio ) => ( ( ratio > 0 ) && ( ratio < 0.005 ) ) ? '<1%' : Math.round( ratio * 100 ) + '%';
@@ -50,21 +54,21 @@ export const updateUsage = () =>
 	fill.className   = 'sto-' + level;
 
 	const trackCount = state.tracks.length;
-	const infoParts  = [ trackCount + ( ( trackCount === 1 ) ? ' track' : ' tracks' ) ];
+	const infoLines  = [ trackCount + ( ( trackCount === 1 ) ? ' track' : ' tracks' ) ];
 
 	// After a failed save the stored list holds fewer tracks than the app, so the average would be wrong
 	if( ( usage.average > 0 ) && ( failedKeys.has( TRACKS_KEY ) === false ) )
 	{
-		infoParts.push( '~' + formatBytes( Math.round( usage.average ) ) + ' per track' );
-		infoParts.push( 'room for ~' + usage.room + ' more' );
+		infoLines.push( '~' + formatBytes( Math.round( usage.average ) ) + ' avg per track' );
+		infoLines.push( 'Room for ~' + usage.room + ' more' );
 	}
 
 	if( usage.otherApps > 0 )
 	{
-		infoParts.push( formatBytes( usage.otherApps ) + ' used by other apps on this site' );
+		infoLines.push( formatBytes( usage.otherApps ) + ' used by other apps on this site' );
 	}
 
-	$( '#stoInfo' ).textContent = infoParts.join( ' · ' );
+	$( '#stoInfo' ).textContent = infoLines.join( '\n' );
 
 	const message = $( '#stoMsg' );
 
@@ -77,7 +81,46 @@ export const updateUsage = () =>
 
 	tabButton.classList.toggle( 'sto-warn', ( level === 'warn' ) );
 	tabButton.classList.toggle( 'sto-danger', ( level === 'danger' ) );
+
+	updateCaches( usage.used );
 };
+
+// Map tiles and app files, then the total. Asynchronous, so it fills in a moment after the rest
+async function updateCaches( localUsed )
+{
+	const thisUpdate = ++updateCount;
+	const cached     = await measureCaches();
+
+	if( thisUpdate !== updateCount )
+	{
+		return;
+	}
+
+	const cacheLines = [];
+
+	if( cached.tiles !== null )
+	{
+		cacheLines.push( cached.tiles + ' of ' + TILE_LIMIT + ' map tiles' );
+	}
+
+	if( cached.usage === null )
+	{
+		$( '#stoCache' ).textContent = 'Not reported by this browser';
+		$( '#stoTotal' ).textContent = '';
+	}
+	else
+	{
+		$( '#stoCache' ).textContent = '~' + formatBytes( cached.usage ) + ' as counted by the browser';
+		$( '#stoTotal' ).textContent = 'Total on this device: ~' + formatBytes( localUsed + cached.usage );
+
+		if( cached.quota !== null )
+		{
+			cacheLines.push( 'Of ~' + formatBytes( cached.quota ) + ' the browser allows' );
+		}
+	}
+
+	$( '#stoCacheInfo' ).textContent = cacheLines.join( '\n' );
+}
 
 // Saves come in bursts (eg, a sync saves four keys), so measure once they settle
 const scheduleUpdate = ( key, saved ) =>

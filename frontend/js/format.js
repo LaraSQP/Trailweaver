@@ -10,9 +10,9 @@ export const formatClock = ( seconds ) =>
 	const mins  = Math.floor( ( seconds % 3600 ) / 60 );
 
 	return (
-		( ( hours > 0 ) ? hours + ':' + String( mins ).padStart( 2, '0' ) : mins ) +
-		':' +
-		String( seconds % 60 ).padStart( 2, '0' )
+		( ( hours > 0 ) ? hours + ':' + String( mins ).padStart( 2, '0' ) : mins )
+		+ ':'
+		+ String( seconds % 60 ).padStart( 2, '0' )
 	);
 };
 
@@ -71,5 +71,10 @@ export const formatBytes = ( size ) =>
 		return Math.round( size / 1024 ) + ' KB';
 	}
 
-	return ( size / ( 1024 * 1024 ) ).toFixed( 2 ) + ' MB';
+	if( size < 1024 * 1024 * 1024 )
+	{
+		return ( size / ( 1024 * 1024 ) ).toFixed( 2 ) + ' MB';
+	}
+
+	return ( size / ( 1024 * 1024 * 1024 ) ).toFixed( 2 ) + ' GB';
 };
