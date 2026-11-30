@@ -507,7 +507,8 @@ function renderList()
 
 	if( areaTracks().length === 0 )
 	{
-		listElement.innerHTML = '<p class="hint">No tracks in this area yet. Press Start, walk, then Stop. Paths appear in orange→red where several walks overlap.</p>';
+		listElement.innerHTML = '<p class="hint">No tracks in this area yet. Press Start, walk, then Stop. Paths appear in yellow→red where several walks overlap.</p>';
+
 		return;
 	}
 
@@ -1060,8 +1061,6 @@ $( '#aDel' ).onclick = () =>
 };
 
 initSync( { refresh: refresh, isRecording: () => ( activeWalk !== null ) } );
-
-window.addEventListener( 'online', autoSync );
 
 // Boot. An unfinished recording left in storage means the app closed or crashed mid-walk
 const unfinishedWalk = load( CURRENT_KEY, null );
