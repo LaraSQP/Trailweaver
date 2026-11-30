@@ -9,15 +9,16 @@
 // This data lives in js/state.js as state.tracks, state.areas, state.settings, state.server and state.tombstones
 
 import { distanceMeters, trackLength } from './js/geo.js';
-import { formatKm, formatClock, formatDuration, trackSeconds } from './js/format.js';
+import { formatKm, formatClock, formatDuration, trackSeconds, shortDate, fullDate, trackLabel } from './js/format.js';
 import { computePaths } from './js/paths.js';
 
 import { buildGpx } from './js/gpx.js';
 import { download, safeFileName, buildGeoJson, importGpx } from './js/transfer.js';
 import { makeDemoTracks } from './js/demo.js';
 import { $, toast } from './js/ui.js';
-import { state, load, save, PATH_DEFAULTS, CURRENT_KEY, SETTINGS_KEY, AREAS_KEY, TRACKS_KEY } from './js/state.js';
+import { state, load, save, remove, PATH_DEFAULTS, CURRENT_KEY, SETTINGS_KEY, AREAS_KEY, TRACKS_KEY } from './js/state.js';
 import { tombstone, autoSync, initSync } from './js/sync.js';
+import { initUsage, updateUsage } from './js/usage.js';
 
 const HAS_GEO = 'geolocation' in navigator;
 
@@ -209,9 +210,16 @@ function stopRecording()
 		delete activeWalk.checked;
 
 		state.tracks.push( activeWalk );
-		save( TRACKS_KEY, state.tracks );
 
-		toast( 'Saved ' + formatKm( trackLength( activeWalk.pts ) ) );
+		// A full storage keeps the walk in memory only, so say so plainly instead of "Saved"
+		if( save( TRACKS_KEY, state.tracks ) === true )
+		{
+			toast( 'Saved ' + formatKm( trackLength( activeWalk.pts ) ) );
+		}
+		else
+		{
+			toast( 'Storage full – walk NOT saved. Export all areas (GPX) before closing the app', 8000 );
+		}
 	}
 	else
 	{
@@ -220,7 +228,7 @@ function stopRecording()
 
 	activeWalk = null;
 
-	localStorage.removeItem( CURRENT_KEY );
+	remove( CURRENT_KEY );
 	liveLine.setLatLngs( [] );
 
 	$( '#rec' ).textContent = '● Start recording';
@@ -429,28 +437,6 @@ const moveTrack = ( track, targetArea ) =>
 	toast( 'Moved to ' + targetArea.name );
 };
 
-// Date as month/day in the device's own order, eg 11/29 (empty if the track has no start time)
-const shortDate = ( track ) =>
-{
-	if( ( Number.isFinite( track.start ) === true ) && ( track.start > 0 ) )
-	{
-		return new Date( track.start * 1000 ).toLocaleDateString( [], { month: 'numeric', day: 'numeric' } );
-	}
-
-	return '';
-};
-
-// What to call a track in prompts and labels: its name, else its date
-const trackLabel = ( track ) =>
-{
-	if( ( track.name || '' ) !== '' )
-	{
-		return track.name;
-	}
-
-	return ( shortDate( track ) !== '' ) ? shortDate( track ) : 'track';
-};
-
 const pickArea = ( track, otherAreas ) =>
 {
 	const body     = document.createElement( 'div' );
@@ -553,18 +539,9 @@ function renderList()
 		nameLine.textContent = track.name || '';
 		nameLine.hidden      = ( nameLine.textContent === '' );
 
-		const stampParts = [];
-
-		if( ( Number.isFinite( track.start ) === true ) && ( track.start > 0 ) )
-		{
-			stampParts.push( new Date( track.start * 1000 ).toLocaleString( [], { dateStyle: 'short', timeStyle: 'short' } ) );
-		}
-
-		stampParts.push( track.pts.length + ' pts' );
-
 		const stampLine       = document.createElement( 'div' );
 		stampLine.className   = 'track-date';
-		stampLine.textContent = stampParts.join( ' · ' );
+		stampLine.textContent = [ fullDate( track ), track.pts.length + ' pts' ].filter( ( part ) => ( part !== '' ) ).join( ' · ' );
 
 		const actions     = document.createElement( 'div' );
 		actions.className = 'track-actions';
@@ -795,6 +772,12 @@ for( const tabButton of document.querySelectorAll( '.tabs button' ) )
 		tabButton.classList.add( 'active' );
 
 		$( '#t-' + tabButton.dataset.t ).classList.add( 'active' );
+
+		// Other apps on the same site may have changed localStorage since the last save
+		if( tabButton.dataset.t === 'data' )
+		{
+			updateUsage();
+		}
 	};
 }
 
@@ -848,11 +831,16 @@ $( '#file' ).onchange = async ( event ) =>
 	result.areas.forEach( ( area ) => state.areas.push( area ) );
 	result.tracks.forEach( ( track ) => state.tracks.push( track ) );
 
-	save( TRACKS_KEY, state.tracks );
-	save( AREAS_KEY, state.areas );
+	const saved = ( save( TRACKS_KEY, state.tracks ) === true ) && ( save( AREAS_KEY, state.areas ) === true );
+
 	refresh();
 	fitAll();
 	autoSync();
+
+	if( saved === false )
+	{
+		return toast( 'Storage full – imported tracks NOT saved. Delete some tracks, then import again', 8000 );
+	}
 
 	toast( result.tracks.length + ' track(s) imported' + ( ( result.skipped > 0 ) ? ', ' + result.skipped + ' duplicate(s) skipped' : '' ) );
 };
@@ -881,11 +869,15 @@ $( '#demo' ).onclick = () =>
 		state.tracks.push( track );
 	}
 
-	save( TRACKS_KEY, state.tracks );
+	const saved = save( TRACKS_KEY, state.tracks );
+
 	refresh();
 	fitAll();
 
-	toast( 'Demo walks added – paths emerge where they overlap' );
+	if( saved === true )
+	{
+		toast( 'Demo walks added – paths emerge where they overlap' );
+	}
 };
 
 function renderAreas()
@@ -1061,6 +1053,7 @@ $( '#aDel' ).onclick = () =>
 };
 
 initSync( { refresh: refresh, isRecording: () => ( activeWalk !== null ) } );
+initUsage();
 
 // Boot. An unfinished recording left in storage means the app closed or crashed mid-walk
 const unfinishedWalk = load( CURRENT_KEY, null );
@@ -1083,7 +1076,7 @@ if( ( unfinishedWalk !== null )
 	save( TRACKS_KEY, state.tracks );
 }
 
-localStorage.removeItem( CURRENT_KEY );
+remove( CURRENT_KEY );
 
 refresh();
 fitAll();

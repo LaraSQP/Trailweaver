@@ -1,4 +1,4 @@
-// Text shown for distances and times
+// Text shown for distances, times, dates and sizes
 
 export const formatKm = ( meters ) => ( meters / 1000 ).toFixed( 2 ) + ' km';
 
@@ -37,4 +37,39 @@ export const trackSeconds = ( track ) =>
 	}
 
 	return Math.max( 0, lastPoint[ 2 ] - track.start );
+};
+
+const hasStart = ( track ) => ( ( Number.isFinite( track.start ) === true ) && ( track.start > 0 ) );
+
+// Date as month/day in the device's own order, eg 11/29 (empty if the track has no start time)
+export const shortDate = ( track ) => ( hasStart( track ) === true ) ? new Date( track.start * 1000 ).toLocaleDateString( [], { month: 'numeric', day: 'numeric' } ) : '';
+
+// Date and time with the year, eg 11/29/26, 9:05 AM (empty if the track has no start time)
+export const fullDate = ( track ) => ( hasStart( track ) === true ) ? new Date( track.start * 1000 ).toLocaleString( [], { dateStyle: 'short', timeStyle: 'short' } ) : '';
+
+// What to call a track in prompts and labels: its name, else its date
+export const trackLabel = ( track ) =>
+{
+	if( ( track.name || '' ) !== '' )
+	{
+		return track.name;
+	}
+
+	return ( shortDate( track ) !== '' ) ? shortDate( track ) : 'track';
+};
+
+// Storage sizes in binary units (1 KB = 1024). localStorage counts characters, which are shown as bytes
+export const formatBytes = ( size ) =>
+{
+	if( size < 1024 )
+	{
+		return size + ' B';
+	}
+
+	if( size < 1024 * 1024 )
+	{
+		return Math.round( size / 1024 ) + ' KB';
+	}
+
+	return ( size / ( 1024 * 1024 ) ).toFixed( 2 ) + ' MB';
 };

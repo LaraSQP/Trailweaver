@@ -26,16 +26,43 @@ export const load = ( key, fallback ) =>
 	}
 };
 
+// Called after every save and remove as listener( key, saved ), so the storage section can refresh itself
+const saveListeners = [];
+
+export const onSave = ( listener ) => saveListeners.push( listener );
+
+const notifySave = ( key, saved ) => saveListeners.forEach( ( listener ) => listener( key, saved ) );
+
+// A full localStorage throws QuotaExceededError; older browsers only set code 22
+const isQuotaError = ( error ) => ( ( error instanceof DOMException ) && ( ( error.name === 'QuotaExceededError' ) || ( error.code === 22 ) ) );
+
+// Returns false when the value could not be written. localStorage then still holds the previous value,
+// while state keeps the new one, so nothing is lost until the app closes and an export still includes it
 export const save = ( key, value ) =>
 {
+	let saved = true;
+
 	try
 	{
 		localStorage.setItem( key, JSON.stringify( value ) );
 	}
-	catch
+	catch( error )
 	{
-		toast( 'Storage full – export your data' );
+		saved = false;
+
+		toast( ( isQuotaError( error ) === true ) ? 'Storage full – export your tracks now, then delete some' : 'Could not save – export your tracks now', 6000 );
 	}
+
+	notifySave( key, saved );
+
+	return saved;
+};
+
+export const remove = ( key ) =>
+{
+	localStorage.removeItem( key );
+
+	notifySave( key, true );
 };
 
 // Data saved by older versions may lack "updated"; treat that as 0

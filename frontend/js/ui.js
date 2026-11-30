@@ -2,15 +2,16 @@
 
 export const $ = ( selector ) => document.querySelector( selector );
 
-export function toast( message )
+// duration (ms) is longer for messages that need action, such as a full storage
+export function toast( message, duration = 2600 )
 {
 	const box = $( '#toast' );
 
 	box.textContent = message;
 
 	box.classList.add( 'show' );
-	
+
 	clearTimeout( toast.hideTimer );
 
-	toast.hideTimer = setTimeout( () => box.classList.remove( 'show' ), 2600 );
+	toast.hideTimer = setTimeout( () => box.classList.remove( 'show' ), duration );
 }

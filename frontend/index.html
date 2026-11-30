@@ -171,6 +171,14 @@
 						hidden
 					/>
 
+					<!-- js/usage.js fills this section; js/sizes.js opens the track sizes page -->
+					<div style    = "margin: 14px 0 6px"><b>Storage</b></div>
+					<div id       = "stoHead" class="sto-head">–</div>
+					<div class    = "sto-bar"><div id="stoFill"></div></div>
+					<p class      = "hint" id="stoInfo"></p>
+					<p class      = "hint sto-msg" id="stoMsg" hidden></p>
+					<button class = "sm" id="stoSizes">Track sizes…</button>
+
 					<div style="margin: 14px 0 6px"><b>Server sync</b></div>
 					<input
 						id          = "srvUrl"
@@ -201,9 +209,9 @@
 					</div>
 					<p class = "hint" id="srvStatus">Not configured.</p>
 					<p class = "hint">
-						Without server sync, data stays on this device (localStorage). Export
-						regularly. GPS needs HTTPS (or localhost). Keep the screen on while
-						recording: browsers pause GPS in the background.
+						Without server sync, data stays on this device (localStorage, about 5 MB per
+						site). Export regularly. GPS needs HTTPS (or localhost). Keep the screen on
+						while recording: browsers pause GPS in the background.
 					</p>
 					<p class="hint" id="ver"></p>
 				</div>
@@ -216,6 +224,6 @@
 
 		<!-- Leaflet must load before app.js -->
 		<script src  = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-		<script type = "module" src = "app.js"></script>
+		<script type = "module" src="app.js"></script>
 	</body>
 </html>
