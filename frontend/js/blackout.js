@@ -94,7 +94,7 @@ export function startCountdown()
 {
 	let seconds = COUNTDOWN_SEC;
 
-	const announce = () => toast( 'Screen goes black in ' + seconds + '… tap to cancel', 1500 );
+	const announce = () => toast( 'Screen goes black in ' + seconds + '\ntap to cancel', 1500 );
 
 	cancelCountdown();
 	announce();
