@@ -315,37 +315,6 @@ $( '#toggle' ).onclick = () =>
 	setTimeout( () => map.invalidateSize(), 50 );
 };
 
-// Pure black layer to save battery on OLED screens - a tap anywhere restores the app
-// The theme color is switched too, so the status bar goes black where the browser allows it
-// An explanation shows for 10 s, then fades out so the screen is fully black
-const themeMeta  = document.querySelector( 'meta[name="theme-color"]' );
-const themeColor = themeMeta.content;
-let blackTimer   = null;
-
-$( '#blackout' ).onclick = () =>
-{
-	const status  = ( activeWalk !== null ) ? 'recording your walk' : 'open but not recording';
-	const message = $( '#blackMsg' );
-
-	message.textContent = 'Screen blacked out to save battery.\n\nThe phone is still on.\n\nTrailweaver is ' + status + '.\n\nTap anywhere to bring the screen back.';
-
-	message.classList.remove( 'gone' );
-	$( '#blackLayer' ).classList.add( 'show' );
-
-	themeMeta.content = '#000000';
-
-	clearTimeout( blackTimer );
-
-	blackTimer = setTimeout( () => message.classList.add( 'gone' ), 10000 );
-};
-
-$( '#blackLayer' ).onclick = () =>
-{
-	clearTimeout( blackTimer );
-	$( '#blackLayer' ).classList.remove( 'show' );
-	themeMeta.content = themeColor;
-};
-
 // Yellow (few passes) to red (many passes)
 const rampColor = ( passes, maxPasses ) =>
 {
