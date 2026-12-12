@@ -708,6 +708,9 @@ input[type='range']
 /* Hidden and click-through until app.js adds the class "show" */
 #toast
 {
+	width          : max-content;
+	max-width      : calc(100vw - 32px);
+	text-align     : center;
 	position       : fixed;
 	left           : 50%;
 	top            : 14px;
