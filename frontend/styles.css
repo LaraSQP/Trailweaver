@@ -2,29 +2,29 @@
 {
 	color-scheme: dark;
 
-	--bg      : #181A1B;
-	--ink     : #e8ebe5;
-	--mute    : #9ba69d;
-	--green   : #2f4f3a;
-	--red     : #b3402a;
-	--line    : #3a403c;
-	--surface : #232628;
-	--accent  : #7fcf9f;
+	--bg      :  #181A1B;
+	--ink     :  #e8ebe5;
+	--mute    :  #9ba69d;
+	--green   :  #2f4f3a;
+	--red     :  #b3402a;
+	--line    :  #3a403c;
+	--surface :  #232628;
+	--accent  :  #7fcf9f;
 
-	--ic-locate   : #8cb9ea;
-	--ic-blackout : #eeeeee;
-	--ic-toggle   : #d1ffdd;
+	--ic-locate   :  #8cb9ea;
+	--ic-blackout :  #eeeeee;
+	--ic-toggle   :  #d1ffdd;
 
-	--ic-add    : #7fcf9f;
-	--ic-rename : #bcb98d;
-	--ic-delete : #e0624a;
+	--ic-add    :  #7fcf9f;
+	--ic-rename :  #bcb98d;
+	--ic-delete :  #e0624a;
 
-	--ic-move : #7a5aa6;
-	--ic-fav  : #ffea00;
+	--ic-move :  #7a5aa6;
+	--ic-fav  :  #ffea00;
 
-	--sto-ok     : #7fcf9f;
-	--sto-warn   : #e0b84a;
-	--sto-danger : #e0624a;
+	--sto-ok     :  #7fcf9f;
+	--sto-warn   :  #e0b84a;
+	--sto-danger :  #e0624a;
 }
 
 *
@@ -115,7 +115,7 @@ body
 	padding       : 8px 12px;
 	font-size     : 17px;
 	font-weight   : 600;
-	color         : #fff;
+	color         :   #fff;
 	background: var(  --green);
 }
 
@@ -377,16 +377,34 @@ input[type='range']
 	color: var(--ic-fav);
 }
 
-/* Over the map; above Leaflet's own controls (z-index 1000) */
+/* Shown over the map, above Leaflet's own controls (z-index 1000) */
 #mapBtns
 {
-	position       : absolute;
-	left           : 10px;
-	top            : calc(10px + env(safe-area-inset-top));
-	z-index        : 1100;
-	display        : flex;
-	flex-direction : column;
-	gap            : 8px;
+	position              : absolute;
+	left                  : 10px;
+	top                   : calc(10px + env(safe-area-inset-top));
+	z-index               : 1100;
+	display               : grid;
+	grid-template-columns : repeat(2, 28px);
+	gap                   : 8px;
+
+	/* Let the map receive touches in the gaps and the empty cell */
+	pointer-events: none;
+}
+
+#toggle
+{
+	grid-area: 1 / 1;
+}
+
+#locate
+{
+	grid-area: 1 / 2;
+}
+
+#blackout
+{
+	grid-area: 2 / 1;
 }
 
 .mapbtn
@@ -400,7 +418,8 @@ input[type='range']
 	border          : 0;
 	border-radius   : 10px;
 	background      : #000;
-	color: var(        --ink);
+	pointer-events  : auto;
+	color: var(--ink);
 }
 
 #blackLayer
@@ -412,6 +431,12 @@ input[type='range']
 	justify-content : center;
 	background      : #000;
 	z-index         : 3000;
+
+	/* Keep a long press from scrolling or selecting text */
+	touch-action          : none;
+	user-select           : none;
+	-webkit-user-select   : none;
+	-webkit-touch-callout : none;
 }
 
 #blackLayer.show
@@ -419,7 +444,7 @@ input[type='range']
 	display: flex;
 }
 
-/* Dim gray text keeps the OLED draw tiny; app.js adds "gone" after 10 s to fade it out */
+/* Dim gray text keeps the OLED draw tiny and app.js adds "gone" after 10 s to fade it out */
 #blackMsg
 {
 	max-width   : 280px;
@@ -495,7 +520,7 @@ input[type='range']
 	margin-top : 12px;
 }
 
-/* Storage section of the Data tab; js/usage.js sets the sto-ok, sto-warn or sto-danger class */
+/* Storage section of the Data tab and js/usage.js sets the sto-ok, sto-warn or sto-danger class */
 .sto-head
 {
 	font-variant-numeric : tabular-nums;
@@ -529,8 +554,8 @@ input[type='range']
 	margin        : 6px 0 4px;
 	border-radius : 4px;
 	overflow      : hidden;
-	background: var(--surface);
-	border: 1px solid var(--line);
+	background: var(        --surface);
+	border: 1px solid var(  --line);
 }
 
 #stoFill
@@ -559,7 +584,7 @@ input[type='range']
 {
 	padding       : 8px 10px;
 	border-radius : 8px;
-	border: 1px solid currentColor;
+	border        : 1px solid currentColor;
 }
 
 .sto-msg.sto-warn
@@ -652,8 +677,8 @@ input[type='range']
 	padding       : 10px;
 	margin-bottom : 6px;
 	border-radius : 10px;
-	background: var(--surface);
-	border: 1px solid var(--line);
+	background: var(        --surface);
+	border: 1px solid var(  --line);
 }
 
 .sizesInfo
@@ -687,8 +712,8 @@ input[type='range']
 	left           : 50%;
 	top            : 14px;
 	transform      : translateX(-50%);
-	background     : #1f2a22;
-	color          : #fff;
+	background     :  #1f2a22;
+	color          :  #fff;
 	padding        : 8px 14px;
 	border-radius  : 20px;
 	font-size      : 13px;

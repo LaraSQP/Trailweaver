@@ -46,7 +46,7 @@ export function computePaths( trackList, cellSize, minPasses )
 
 		let previousKey = null;
 
-		// x, y is where the track enters the cell; after is the index of the last real point at or before it
+		// x, y is where the track enters the cell - after is the index of the last real point at or before it
 		// and onPoint is true when that point is exactly where the track enters the cell
 		const addCell = ( x, y, after, onPoint ) =>
 		{

@@ -19,7 +19,7 @@
 	</head>
 
 	<body>
-		<!-- app.js looks elements up by id; do not rename them without updating it -->
+		<!-- app.js looks elements up by id - do not rename them without updating it -->
 		<div id="app">
 			<div id="map"></div>
 
@@ -34,19 +34,19 @@
 				</button>
 				<button
 					class      = "mapbtn"
-					id         = "blackout"
-					aria-label = "Black out the screen (tap to restore)"
-					title      = "Black out the screen (tap to restore)"
-				>
-					<span class="codicon codicon-eye-closed ico ic-blackout"></span>
-				</button>
-				<button
-					class      = "mapbtn"
 					id         = "toggle"
 					aria-label = "Show or hide controls"
 					title      = "Show or hide controls"
 				>
 					<span id="toggleIcon" class="codicon codicon-close ico ic-toggle"></span>
+				</button>
+				<button
+					class      = "mapbtn"
+					id         = "blackout"
+					aria-label = "Black out the screen (tap to restore)"
+					title      = "Black out the screen (tap to restore)"
+				>
+					<span class="codicon codicon-eye-closed ico ic-blackout"></span>
 				</button>
 			</div>
 
@@ -149,7 +149,7 @@
 					</label>
 					<p class="hint">
 						A segment becomes a path when at least N different walks used it. Lower N or
-						raise the merge distance to see paths sooner; the opposite to be stricter.
+						raise the merge distance to see paths sooner and the opposite to be stricter.
 					</p>
 					<button class="sm" id="pathReset">Reset to defaults</button>
 				</div>
@@ -171,7 +171,11 @@
 						hidden
 					/>
 
-					<!-- js/usage.js fills this section; js/sizes.js opens the track sizes page -->
+					<label class="row" style="margin: 8px 0">
+						<input type="checkbox" id="autoBlack" /> Automatically black out the screen 5 seconds after start recording
+					</label>
+
+					<!-- js/usage.js fills this section while js/sizes.js opens the track sizes page -->
 					<div style="margin: 14px 0 6px"><b>Storage</b></div>
 					<div class = "sto-label">Tracks and settings (localStorage)</div>
 					<div id     = "stoHead" class="sto-head">–</div>

@@ -72,7 +72,7 @@ const sortButton = ( key ) =>
 	button.setAttribute( 'aria-label', button.title );
 	button.setAttribute( 'aria-pressed', String( isActive ) );
 
-	// The active key flips direction; another key starts in its own direction
+	// The active key flips direction - another key starts in its own direction
 	button.onclick = () =>
 	{
 		if( isActive === true )
@@ -117,7 +117,7 @@ const trackRow = ( row ) =>
 	return element;
 };
 
-// Sizes are measured when the page opens; rows keeps them so sorting does not measure again
+// Sizes are measured when the page opens - rows keeps them so sorting does not measure again
 let rows = [];
 
 function render()

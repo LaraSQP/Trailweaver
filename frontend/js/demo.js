@@ -1,7 +1,7 @@
 // Synthetic walks for trying the app out
 
-// 7 walks along one loose route near origin ( [ lat, lng ] ); each wobbles randomly around it, like a person wandering
-// now is the current time in milliseconds; the walks are dated one to seven days before it
+// 7 walks along one loose route near origin ( [ lat, lng ] ) - each wobbles randomly around it, like a person wandering
+// now is the current time in milliseconds - the walks are dated one to seven days before it
 export const makeDemoTracks = ( origin, areaId, now ) =>
 {
 	const degPerMeterLat = 1 / 110540;

@@ -4,8 +4,8 @@
 //   track     = { id, name, start, area, updated, visible, favorite, favUpdated, pts }   pts = [[lat, lng, unixSeconds], ...]
 //   area      = { id, name, updated }
 //   tombstone = { t: 'track' | 'area', id, updated }   a deletion waiting to be synced
-// "updated" is a millisecond timestamp bumped on every change; sync uses it for last-write-wins
-// "favUpdated" only marks an unsent favorite change; it never goes to the server
+// "updated" is a millisecond timestamp bumped on every change - sync uses it for last-write-wins
+// "favUpdated" only marks an unsent favorite change - it never goes to the server
 // This data lives in js/state.js as state.tracks, state.areas, state.settings, state.server and state.tombstones
 
 import { distanceMeters, trackLength } from './js/geo.js';
@@ -19,10 +19,11 @@ import { $, toast } from './js/ui.js';
 import { state, load, save, remove, PATH_DEFAULTS, CURRENT_KEY, SETTINGS_KEY, AREAS_KEY, TRACKS_KEY } from './js/state.js';
 import { tombstone, autoSync, initSync } from './js/sync.js';
 import { initUsage, updateUsage } from './js/usage.js';
+import { initBlackout, startCountdown, cancelCountdown } from './js/blackout.js';
 
 const HAS_GEO = 'geolocation' in navigator;
 
-// A new walk is named after its area; the date is shown on its own line in the list
+// A new walk is named after its area - the date is shown on its own line in the list
 const walkName = ( areaId ) =>
 {
 	const owner = state.areas.find( ( area ) => ( area.id === areaId ) );
@@ -50,7 +51,7 @@ topoLayer.addTo( map );
 L.control.layers( { Topographic : topoLayer, Streets: streetsLayer }, null, { position: 'topright' } ).addTo( map );
 L.control.zoom( { position      : 'bottomright' } ).addTo( map );
 
-// refresh() clears and redraws rawLayer and pathLayer; liveLine is the line that grows while recording
+// refresh() clears and redraws rawLayer and pathLayer - liveLine is the line that grows while recording
 const rawLayer       = L.layerGroup().addTo( map );
 const pathLayer      = L.layerGroup().addTo( map );
 const liveLine       = L.polyline( [], { color: '#b3402a', weight: 4 } ).addTo( map );
@@ -137,7 +138,7 @@ async function keepAwake()
 	}
 	catch
 	{
-		// Optional feature; ignore failures
+		// Optional feature - ignore failures
 	}
 }
 
@@ -186,12 +187,20 @@ function startRecording()
 	$( '#rec' ).classList.add( 'on' );
 
 	$( '#area' ).disabled = true;
+
+	if( state.settings.autoBlack === true )
+	{
+		startCountdown();
+	}
 }
 
 function stopRecording()
 {
 	navigator.geolocation.clearWatch( geoWatchId );
+
 	clearInterval( statsTimer );
+
+	cancelCountdown();
 
 	if( wakeLock !== null )
 	{
@@ -229,6 +238,7 @@ function stopRecording()
 	activeWalk = null;
 
 	remove( CURRENT_KEY );
+
 	liveLine.setLatLngs( [] );
 
 	$( '#rec' ).textContent = '● Start recording';
@@ -305,7 +315,7 @@ $( '#toggle' ).onclick = () =>
 	setTimeout( () => map.invalidateSize(), 50 );
 };
 
-// Pure black layer to save battery on OLED screens; a tap anywhere restores the app
+// Pure black layer to save battery on OLED screens - a tap anywhere restores the app
 // The theme color is switched too, so the status bar goes black where the browser allows it
 // An explanation shows for 10 s, then fades out so the screen is fully black
 const themeMeta  = document.querySelector( 'meta[name="theme-color"]' );
@@ -344,7 +354,7 @@ const rampColor = ( passes, maxPasses ) =>
 	return `hsl(${50 - 50 * ratio},90%,${52 - 8 * ratio}%)`;
 };
 
-// Single redraw entry point; call it after any data change
+// Single redraw entry point - call it after any data change
 function refresh()
 {
 	rawLayer.clearLayers();
@@ -386,7 +396,7 @@ function refresh()
 	renderList();
 }
 
-// Outlined star when off, filled when on; always red through the ic-fav color
+// Outlined star when off, filled when on - always red through the ic-fav color
 const setFavoriteIcon = ( button, isOn ) =>
 {
 	button.firstChild.className = 'codicon codicon-' + ( isOn === true ? 'star-full' : 'star-empty' ) + ' ico ic-fav';
@@ -409,7 +419,7 @@ const iconButton = ( icon, tone, label ) =>
 	return button;
 };
 
-// Move dialog: one radio per other area. Tapping an area moves the track at once; Cancel, the
+// Move dialog: one radio per other area. Tapping an area moves the track at once - Cancel, the
 // backdrop or the Android back button closes it without changes
 const moveDialog = document.createElement( 'dialog' );
 
@@ -484,7 +494,7 @@ const pickArea = ( track, otherAreas ) =>
 	moveDialog.showModal();
 };
 
-// Ids of the tracks whose card is expanded; kept here because renderList() rebuilds every card
+// Ids of the tracks whose card is expanded - kept here because renderList() rebuilds every card
 const expandedTracks = new Set();
 
 function renderList()
@@ -659,7 +669,7 @@ function renderList()
 	}
 }
 
-// Sets the visible flag of every track in this area; "rule" decides the value per track
+// Sets the visible flag of every track in this area - "rule" decides the value per track
 const checkTracks = ( rule ) =>
 {
 	for( const track of areaTracks() )
@@ -713,7 +723,7 @@ function fitAll()
 	}
 }
 
-// The value label follows the slider while dragging; save and redraw only on release
+// The value label follows the slider while dragging - save and redraw only on release
 function bindSetting( sliderId, key, labelId, unit )
 {
 	const slider = $( '#' + sliderId );
@@ -748,6 +758,16 @@ $( '#pathReset' ).onclick = () =>
 	refresh();
 
 	toast( 'Path settings reset' );
+};
+
+initBlackout( () => ( activeWalk !== null ) );
+
+$( '#autoBlack' ).checked = ( state.settings.autoBlack === true );
+$( '#autoBlack' ).onchange = ( event ) =>
+{
+	state.settings.autoBlack = event.target.checked;
+
+	save( SETTINGS_KEY, state.settings );
 };
 
 $( '#showRaw' ).checked  = state.settings.showRaw;
@@ -1025,7 +1045,7 @@ $( '#aRen' ).onclick = () =>
 	}
 };
 
-// Deleting an area also deletes its tracks; tombstones let other devices do the same
+// Deleting an area also deletes its tracks - tombstones let other devices do the same
 $( '#aDel' ).onclick = () =>
 {
 	if( state.areas.length < 2 )

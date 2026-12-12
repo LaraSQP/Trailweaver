@@ -1,7 +1,7 @@
 // How much storage the app uses: localStorage for tracks and settings, and the service worker caches
-// for map tiles and app files. No page elements here; js/usage.js shows the results
+// for map tiles and app files. No page elements here - js/usage.js shows the results
 // localStorage holds text, and browsers limit it per site by characters (about 5 million in Chromium,
-// Firefox and Safari), so sizes are counted in characters and shown as bytes. The count is exact; the limit is not
+// Firefox and Safari), so sizes are counted in characters and shown as bytes. The count is exact - the limit is not
 
 import { TRACKS_KEY } from './state.js';
 
@@ -12,10 +12,10 @@ export const STORAGE_LIMIT = 5 * 1024 * 1024;
 export const WARN_RATIO   = 0.8;
 export const DANGER_RATIO = 0.95;
 
-// Keys that belong to this app; anything else is another app on the same site (eg, other GitHub Pages projects)
+// Keys that belong to this app - anything else is another app on the same site (eg, other GitHub Pages projects)
 const APP_PREFIX = 'trailweaver.';
 
-// Characters one track takes inside the stored list; + 1 for the comma that separates it from the next
+// Characters one track takes inside the stored list - + 1 for the comma that separates it from the next
 export const trackSize = ( track ) => JSON.stringify( track ).length + 1;
 
 export const storageLevel = ( ratio ) =>
@@ -62,7 +62,7 @@ export const measureStorage = ( trackCount ) =>
 	}
 	catch
 	{
-		// localStorage can be unavailable (private mode); report what was counted
+		// localStorage can be unavailable (private mode) - report what was counted
 	}
 
 	// The stored list is [ track,track,... ], so remove the brackets before dividing
@@ -80,7 +80,7 @@ export const measureStorage = ( trackCount ) =>
 	};
 };
 
-// Maximum number of cached map tiles; must match the limit in sw.js
+// Maximum number of cached map tiles - must match the limit in sw.js
 export const TILE_LIMIT = 1500;
 
 // The map tiles and app files kept by sw.js. Cache storage has its own quota, far larger than localStorage's,
@@ -116,7 +116,7 @@ export const measureCaches = async () =>
 
 	try
 	{
-		// Looked up by prefix so a new cache version in sw.js needs no change here; caches.open would create a missing cache
+		// Looked up by prefix so a new cache version in sw.js needs no change here - caches.open would create a missing cache
 		const tileCaches = ( await caches.keys() ).filter( ( cacheName ) => cacheName.startsWith( 'trailweaver-tiles-' ) );
 
 		result.tiles = 0;

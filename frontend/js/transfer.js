@@ -1,5 +1,5 @@
 // Getting data in and out of the app: file downloads, GeoJSON export and GPX import
-// These functions take data and return results; app.js keeps the data, saves it and redraws
+// These functions take data and return results - app.js keeps the data, saves it and redraws
 
 import { parseGpx } from './gpx.js';
 import { buildIndex, addToIndex, isDuplicate } from './tracks.js';
@@ -38,8 +38,8 @@ export const buildGeoJson = ( lines ) =>
 
 // Turns GPX files into new tracks. entries is [ { fileName, text }, ... ]. Nothing passed in is changed:
 // the caller adds the returned tracks and areas to its own lists
-// A track already stored, or repeated in the files, is skipped; a track whose file names an area
-// goes into that area, which is created when it does not exist yet; any other track goes into defaultArea
+// A track already stored, or repeated in the files, is skipped - a track whose file names an area
+// goes into that area, which is created when it does not exist yet - any other track goes into defaultArea
 export const importGpx = ( entries, existingTracks, existingAreas, defaultArea ) =>
 {
 	const knownTracks = buildIndex( existingTracks );

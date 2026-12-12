@@ -16,7 +16,7 @@ export const formatClock = ( seconds ) =>
 	);
 };
 
-// Elapsed time as 1h 25m, or 15m under an hour; rounds to the closest minute but never below 1m
+// Elapsed time as 1h 25m, or 15m under an hour - rounds to the closest minute but never below 1m
 export const formatDuration = ( seconds ) =>
 {
 	const totalMins = Math.max( 1, Math.round( seconds / 60 ) );
@@ -26,7 +26,7 @@ export const formatDuration = ( seconds ) =>
 	return ( ( hours > 0 ) ? hours + 'h ' : '' ) + mins + 'm';
 };
 
-// Seconds from the start tap to the last point; 0 when the track has no usable times
+// Seconds from the start tap to the last point - 0 when the track has no usable times
 export const trackSeconds = ( track ) =>
 {
 	const lastPoint = track.pts[ track.pts.length - 1 ];

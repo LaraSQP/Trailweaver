@@ -1,6 +1,6 @@
 // The Storage section of the Data tab: how full localStorage is, how much a track takes, warnings,
 // the map tiles and app files kept by the service worker, and the total of both
-// It refreshes itself after every save (see onSave in js/state.js); app.js also calls updateUsage when the Data tab opens
+// It refreshes itself after every save (see onSave in js/state.js) - app.js also calls updateUsage when the Data tab opens
 
 import { $ } from './ui.js';
 import { formatBytes } from './format.js';
@@ -8,7 +8,7 @@ import { state, onSave, TRACKS_KEY } from './state.js';
 import { measureStorage, measureCaches, TILE_LIMIT } from './storage.js';
 import { openSizes } from './sizes.js';
 
-// Keys whose last save failed; a later successful save or remove of the same key clears it
+// Keys whose last save failed - a later successful save or remove of the same key clears it
 const failedKeys = new Set();
 
 let updateTimer = null;

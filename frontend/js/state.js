@@ -33,7 +33,7 @@ export const onSave = ( listener ) => saveListeners.push( listener );
 
 const notifySave = ( key, saved ) => saveListeners.forEach( ( listener ) => listener( key, saved ) );
 
-// A full localStorage throws QuotaExceededError; older browsers only set code 22
+// A full localStorage throws QuotaExceededError - older browsers only set code 22
 const isQuotaError = ( error ) => ( ( error instanceof DOMException ) && ( ( error.name === 'QuotaExceededError' ) || ( error.code === 22 ) ) );
 
 // Returns false when the value could not be written. localStorage then still holds the previous value,
@@ -65,11 +65,11 @@ export const remove = ( key ) =>
 	notifySave( key, true );
 };
 
-// Data saved by older versions may lack "updated"; treat that as 0
+// Data saved by older versions may lack "updated" - treat that as 0
 export const updatedOf = ( item ) => ( ( item.updated === undefined ) ? 0 : item.updated );
 
 // Defaults for the three path sliders, also used by the "Reset to defaults" button
-// They are practical starting points for walking, not measured values; tune them to your terrain
+// They are practical starting points for walking, not measured values - tune them to your terrain
 // cell (meters): grid size used to decide that two walks went the same way. Phone GPS typically
 //   drifts 3 to 10 m in the open, so 12 m lets repeated walks of one trail share cells, while
 //   trails about 25 m or more apart stay separate. Raise it under tree cover or in canyons
@@ -80,9 +80,9 @@ export const updatedOf = ( item ) => ( ( item.updated === undefined ) ? 0 : item
 //   weaker but usable fixes under foliage are kept
 export const PATH_DEFAULTS = { cell: 12, minp: 3, maxacc: 25 };
 
-// Stored settings override the defaults; showRaw and area are not path sliders, so they are not reset
+// Stored settings override the defaults - showRaw and area are not path sliders, so they are not reset
 // server.pull: server clock (ms) from the last sync, sent back as "since"
-// server.push: device clock (ms) when the last sync started; items updated after it are unsent
+// server.push: device clock (ms) when the last sync started - items updated after it are unsent
 export const state =
 {
 	tracks     : load( TRACKS_KEY, [] ),

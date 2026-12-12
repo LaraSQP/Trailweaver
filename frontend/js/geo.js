@@ -1,6 +1,6 @@
 // Geometry on [lat, lng] points
 
-// Haversine distance in meters between [lat, lng] points; extra array elements are ignored
+// Haversine distance in meters between [lat, lng] points - extra array elements are ignored
 export function distanceMeters( from, to )
 {
 	const earthRadius = 6371000;
@@ -28,7 +28,7 @@ export const trackLength = ( points ) =>
 	return meters;
 };
 
-// 3-point moving average to calm GPS jitter; the end points are kept as they are
+// 3-point moving average to calm GPS jitter - the end points are kept as they are
 export function smooth( points )
 {
 	if( points.length < 3 )

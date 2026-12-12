@@ -1,14 +1,14 @@
 <?php
-// Trailweaver sync API. Requires PHP 7.4+ with pdo_mysql; tables are created on first request
+// Trailweaver sync API. Requires PHP 7.4+ with pdo_mysql - tables are created on first request
 //
 // GET  -> health check (counts)
 // POST -> sync. Request:  { since, areas: [{id,name,updated}], tracks: [{id,area,name,start,updated,pts}], favs: [{id,favorite}], deleted: [{t,id,updated}] }
-//         Response: { ok, now, areas, tracks, favs } with everything the server changed after "since"; favs holds the ids of all favorite tracks
+//         Response: { ok, now, areas, tracks, favs } with everything the server changed after "since" - favs holds the ids of all favorite tracks
 //         "since" null means store only, no changes returned
-// Conflicts: last write wins by the device "updated" timestamp (ms); a favorite is a plain flag, written as received
+// Conflicts: last write wins by the device "updated" timestamp (ms) - a favorite is a plain flag, written as received
 // Deletes keep the row as a tombstone (deleted = 1) so other devices learn about them
 
-// Warnings and notices go to the server log; printed to the client they would corrupt the JSON
+// Warnings and notices go to the server log - printed to the client they would corrupt the JSON
 ini_set( 'display_errors', '0' );
 
 require __DIR__ . '/config.php';
@@ -27,7 +27,7 @@ function fail( $code, $message )
 	exit;
 }
 
-// Array lookup with a default; replaces the null-coalescing operator
+// Array lookup with a default - replaces the null-coalescing operator
 function field( $array, $key, $default )
 {
 	return ( isset( $array[ $key ] ) === true ) ? $array[ $key ] : $default;
@@ -66,7 +66,7 @@ if( ( is_string( $token ) === false ) || ( hash_equals( TW_TOKEN, $token ) === f
 	fail( 401, 'Bad token' );
 }
 
-// BEGIN DB-SETUP (the test suite swaps this block; keep the markers)
+// BEGIN DB-SETUP (the test suite swaps this block - keep the markers)
 if( extension_loaded( 'pdo_mysql' ) === false )
 {
 	fail( 500, 'PHP extension pdo_mysql is not enabled' );

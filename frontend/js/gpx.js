@@ -1,5 +1,5 @@
 // Builds the GPX text for a list of tracks. Each track gets <type>trailweaver:AreaName</type> so
-// importing the file restores its area; areaNameOf( areaId ) gives the name of that area, or '' when it has none
+// importing the file restores its area - areaNameOf( areaId ) gives the name of that area, or '' when it has none
 export const buildGpx = ( trackList, areaNameOf ) =>
 {
 	const escapeXml = ( text ) => String( text ).replace( /&/g, '&amp;' ).replace( /</g, '&lt;' );

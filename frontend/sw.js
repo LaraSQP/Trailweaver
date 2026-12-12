@@ -3,7 +3,7 @@
 // version of the app shows up on the second launch after an upload
 
 // Bump SHELL's version to make activate discard old caches
-const SHELL = 'trailweaver-shell-v32';
+const SHELL = 'trailweaver-shell-v33';
 const TILES = 'trailweaver-tiles-v1';
 
 const ASSETS =
@@ -24,6 +24,7 @@ const ASSETS =
 		'./js/storage.js',
 		'./js/usage.js',
 		'./js/sizes.js',
+		'./js/blackout.js',
 		'./manifest.json',
 		'./icon.svg',
 		'./styles.css',

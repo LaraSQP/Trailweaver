@@ -1,4 +1,4 @@
-// Optional sync with api.php; it does nothing until a token is entered. Each sync uploads items
+// Optional sync with api.php - it does nothing until a token is entered. Each sync uploads items
 // changed since the last one, then merges what the server changed (newer "updated" wins)
 // Deletions travel as tombstones because a deleted item no longer exists to upload
 
@@ -40,7 +40,7 @@ export const autoSync = () =>
 	}
 };
 
-// "manual" is true when a button started the sync; only then are results shown as toasts
+// "manual" is true when a button started the sync - only then are results shown as toasts
 async function syncNow( manual )
 {
 	if( state.server.token === '' )
@@ -92,7 +92,7 @@ async function syncNow( manual )
 			pts     : track.pts,
 		} );
 
-		// Upload in chunks limited by track count and by point count; a single track over the point
+		// Upload in chunks limited by track count and by point count - a single track over the point
 		// limit goes alone. Only the last request asks for the server's changes (since is set);
 		// earlier ones send since: null, meaning "store only"
 		const chunks    = [];
@@ -232,7 +232,7 @@ async function syncNow( manual )
 			}
 		}
 
-		// The server returns the ids of all favorites; the flags follow it, except ones toggled during this sync
+		// The server returns the ids of all favorites - the flags follow it, except ones toggled during this sync
 		if( reply.favs !== undefined )
 		{
 			const serverFavorites = new Set( reply.favs.map( String ) );

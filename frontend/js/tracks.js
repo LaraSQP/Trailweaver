@@ -5,7 +5,7 @@ const SAME_POINT = 0.00001;
 
 const samePoint = ( first, second ) => ( ( Math.abs( first[ 0 ] - second[ 0 ] ) <= SAME_POINT ) && ( Math.abs( first[ 1 ] - second[ 1 ] ) <= SAME_POINT ) );
 
-// Time of the first point in whole seconds; 0 when it has none, as in GPX files without times
+// Time of the first point in whole seconds - 0 when it has none, as in GPX files without times
 const startTime = ( track ) => ( ( Number.isFinite( track.pts[ 0 ][ 2 ] ) === true ) ? Math.round( track.pts[ 0 ][ 2 ] ) : 0 );
 
 // A series of tests, cheapest first. The first one that fails means they are different tracks
