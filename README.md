@@ -72,4 +72,4 @@ For multi-device sync, install your own server:
 
 ## License
 
-**Trailweaver** is released under the [MIT License](LICENSE).
+**Trailweaver** is released under the [MIT License](LICENSE).
