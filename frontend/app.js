@@ -669,7 +669,7 @@ const showVersion = async () =>
 		versionText = 'unavailable';
 	}
 
-	$( '#ver' ).textContent = 'Version: ' + versionText;
+	$( '#ver' ).textContent = versionText;
 };
 
 // Fit the map to the current area, or to the device position if the area has no tracks

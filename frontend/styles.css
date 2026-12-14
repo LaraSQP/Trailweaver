@@ -35,15 +35,11 @@
 html,
 body
 {
-	height : 100%;
-	margin : 0;
-	font   :
-		15px/1.4 system-ui,
-		-apple-system,
-		Segoe UI,
-		sans-serif;
-	color: var(       --ink);
-	background: var(  --bg);
+	height     : 100%;
+	margin     : 0;
+	font       : 15px/1.4 system-ui, -apple-system, Segoe UI, sans-serif;
+	color      : var(--ink);
+	background : var(--bg);
 }
 
 #app
@@ -63,8 +59,8 @@ body
 
 #panel
 {
-	background: var(            --bg);
-	border-top: 1px solid var(  --line);
+	background : var(--bg);
+	border-top : 1px solid var(--line);
 	padding    : 10px 14px calc(10px + env(safe-area-inset-bottom));
 	max-height : 52%;
 	overflow   : auto;
@@ -84,8 +80,8 @@ body
 	gap                  : 6px;
 	margin               : 8px 0 10px;
 	font-variant-numeric : tabular-nums;
-	color: var(--mute);
-	font-size: 12px;
+	color                : var(--mute);
+	font-size            : 12px;
 }
 
 .statsRow
@@ -102,9 +98,9 @@ body
 
 .stats b
 {
-	display: block;
-	color: var(--ink);
-	font-size: 15px;
+	display   : block;
+	color     : var(--ink);
+	font-size : 15px;
 }
 
 #rec
@@ -115,8 +111,8 @@ body
 	padding       : 8px 12px;
 	font-size     : 17px;
 	font-weight   : 600;
-	color         :   #fff;
-	background: var(  --green);
+	color         : #fff;
+	background    : var(--green);
 }
 
 /* app.js adds the class "on" while recording */
@@ -127,21 +123,21 @@ body
 
 button.sm
 {
-	border: 1px solid var(  --line);
-	background: var(        --surface);
+	border        : 1px solid var(--line);
+	background    : var(--surface);
 	border-radius : 8px;
 	padding       : 8px 10px;
 	font-size     : 13px;
-	color: var(--ink);
+	color         : var(--ink);
 }
 
 input:not([type='range']):not([type='checkbox']):not([type='radio']),
 select,
 textarea
 {
-	background: var(        --surface);
-	color: var(             --ink);
-	border: 1px solid var(  --line);
+	background : var(--surface);
+	color      : var(--ink);
+	border     : 1px solid var(--line);
 }
 
 .tabs
@@ -153,20 +149,20 @@ textarea
 
 .tabs button
 {
-	flex       : 1;
-	border     : 0;
-	background : transparent;
-	padding    : 8px;
-	border-bottom: 2px solid var(  --line);
-	color: var(                    --mute);
-	font-size: 14px;
+	flex          : 1;
+	border        : 0;
+	background    : transparent;
+	padding       : 8px;
+	border-bottom : 2px solid var(--line);
+	color         : var(--mute);
+	font-size     : 14px;
 }
 
 .tabs button.active
 {
-	color: var(         --accent);
-	border-color: var(  --accent);
-	font-weight: 600;
+	color        : var(--accent);
+	border-color : var(--accent);
+	font-weight  : 600;
 }
 
 .tab
@@ -190,7 +186,7 @@ label.s span
 	display         : flex;
 	justify-content : space-between;
 	font-size       : 13px;
-	color: var(--mute);
+	color           : var(--mute);
 }
 
 input[type='range']
@@ -217,9 +213,9 @@ input[type='range']
 	gap                   : 8px;
 	padding               : 10px;
 	border-radius         : 10px;
-	background: var(--surface);
-	margin-bottom: 8px;
-	border: 1px solid var(--line);
+	background            : var(--surface);
+	margin-bottom         : 8px;
+	border                : 1px solid var(--line);
 }
 
 .track-check
@@ -267,7 +263,7 @@ input[type='range']
 
 .track-date
 {
-	color: var(--mute);
+	color       : var(--mute);
 	font-size   : 11px;
 	font-weight : 400;
 	margin-top  : 2px;
@@ -291,8 +287,8 @@ input[type='range']
 
 .hint
 {
-	color: var(--mute);
-	font-size: 12.5px;
+	color     : var(--mute);
+	font-size : 12.5px;
 }
 
 /* Links inside hints (the About links) */
@@ -303,29 +299,25 @@ input[type='range']
 	text-decoration-thickness   : 1px;
 	text-underline-offset       : 3px;
 	-webkit-tap-highlight-color : transparent;
-
-	color: var(--accent);
+	color                       : var(--accent);
 }
 
-.hint a : hover,
-.hint a : active
+.hint a
 {
 	text-decoration-color: currentColor;
 }
 
 .hint a:active
 {
-	border-radius: 4px;
-
-	background: var(--surface);
+	border-radius : 4px;
+	background    : var(--surface);
 }
 
 .hint a:focus-visible
 {
 	outline-offset : 2px;
 	border-radius  : 4px;
-
-	outline: 2px solid var(--accent);
+	outline        : 2px solid var(--accent);
 }
 
 #areaBar
@@ -342,10 +334,9 @@ input[type='range']
 	border-radius : 7px;
 	font-size     : 14px;
 	font-weight   : 600;
-	color: var(--ink);
-
-	border: 1px solid var(  --line);
-	background: var(        --surface);
+	color         : var(--ink);
+	border        : 1px solid var(--line);
+	background    : var(--surface);
 }
 
 .areaBtn
@@ -453,7 +444,7 @@ input[type='range']
 	border-radius   : 10px;
 	background      : #000;
 	pointer-events  : auto;
-	color: var(--ink);
+	color           : var(--ink);
 }
 
 #blackLayer
@@ -499,12 +490,12 @@ input[type='range']
 
 .moveDlg
 {
-	width   : min(320px, 90vw);
-	padding : 0;
-	border: 1px solid var(--line);
-	border-radius: 12px;
-	background: var(  --bg);
-	color: var(       --ink);
+	width         : min(320px, 90vw);
+	padding       : 0;
+	border        : 1px solid var(--line);
+	border-radius : 12px;
+	background    : var(--bg);
+	color         : var(--ink);
 }
 
 .moveDlg::backdrop
@@ -532,20 +523,20 @@ input[type='range']
 
 .moveOpt
 {
-	display     : flex;
-	align-items : center;
-	gap         : 12px;
-	padding     : 12px 6px;
-	border-bottom: 1px solid var(--line);
-	font-size: 16px;
+	display       : flex;
+	align-items   : center;
+	gap           : 12px;
+	padding       : 12px 6px;
+	border-bottom : 1px solid var(--line);
+	font-size     : 16px;
 }
 
 .moveOpt input
 {
-	flex   : 0 0 22px;
-	width  : 22px;
-	height : 22px;
-	accent-color: var(--accent);
+	flex         : 0 0 22px;
+	width        : 22px;
+	height       : 22px;
+	accent-color : var(--accent);
 }
 
 .moveCancel
@@ -565,7 +556,7 @@ input[type='range']
 {
 	margin-top : 10px;
 	font-size  : 12px;
-	color: var(--mute);
+	color      : var(--mute);
 }
 
 /* js/usage.js puts one fact per line */
@@ -588,8 +579,8 @@ input[type='range']
 	margin        : 6px 0 4px;
 	border-radius : 4px;
 	overflow      : hidden;
-	background: var(        --surface);
-	border: 1px solid var(  --line);
+	background    : var(--surface);
+	border        : 1px solid var(--line);
 }
 
 #stoFill
@@ -660,8 +651,8 @@ input[type='range']
 	margin     : 0;
 	padding    : calc(10px + env(safe-area-inset-top)) 14px calc(10px + env(safe-area-inset-bottom));
 	border     : 0;
-	background: var(  --bg);
-	color: var(       --ink);
+	background : var(--bg);
+	color      : var(--ink);
 }
 
 .sizesDlg[open]
@@ -691,9 +682,9 @@ input[type='range']
 
 .sizesSort button.active
 {
-	color: var(         --accent);
-	border-color: var(  --accent);
-	font-weight: 600;
+	color        : var(--accent);
+	border-color : var(--accent);
+	font-weight  : 600;
 }
 
 .sizesList
@@ -711,8 +702,8 @@ input[type='range']
 	padding       : 10px;
 	margin-bottom : 6px;
 	border-radius : 10px;
-	background: var(        --surface);
-	border: 1px solid var(  --line);
+	background    : var(--surface);
+	border        : 1px solid var(--line);
 }
 
 .sizesInfo
